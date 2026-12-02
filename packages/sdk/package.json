@@ -1,0 +1,24 @@
+{
+  "name": "@sahfee/sdk",
+  "version": "0.1.0",
+  "description": "Zero-dependency MIT SDK for verifying Sahfee Ed25519 photo proofs and integrating marketplace anti-scam verification.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "keywords": [
+    "sahfee",
+    "photo-verification",
+    "anti-fraud",
+    "marketplace",
+    "ed25519",
+    "phash",
+    "content-credentials"
+  ]
+}

@@ -1,0 +1,28 @@
+Sahfee Dual-Layer Licensing
+===========================
+
+Copyright (c) 2026 Sahfee Contributors
+
+1. Sahfee Server Application (AGPL-3.0-only)
+--------------------------------------------
+Unless otherwise noted in a subdirectory's LICENSE file, the Sahfee web
+application, verification server, and storage adapters in this repository are
+licensed under the GNU Affero General Public License v3.0 (SPDX: AGPL-3.0-only).
+
+Full license terms: https://www.gnu.org/licenses/agpl-3.0.txt
+
+2. Embeddable SDK, Widget & Open Protocol Spec (MIT)
+----------------------------------------------------
+To make marketplace integration frictionless for both open-source and
+proprietary platforms, the following directories are licensed exclusively under
+the permissive MIT License (see each directory's LICENSE file):
+
+- packages/sdk/      (@sahfee/sdk — client & offline Ed25519 verifier)
+- packages/widget/   (@sahfee/widget & public/embed.js — <sahfee-badge>)
+- docs/              (OpenAPI 3.1 specification & protocol docs)
+
+3. Enterprise & On-Premise Commercial Licensing
+-----------------------------------------------
+Organizations that wish to deploy the Sahfee server inside private networks
+without AGPLv3 copyleft obligations, or that require dedicated SLA and
+integration support, may contact the maintainers for a commercial license.

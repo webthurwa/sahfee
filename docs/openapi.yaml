@@ -1,0 +1,230 @@
+openapi: 3.1.0
+info:
+  title: Sahfee Photo Proof & Anti-Scam Verification API
+  version: 1.0.0
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  description: >
+    Open-standard REST API for creating cryptographically signed (Ed25519) live photo proofs,
+    detecting stolen marketplace listing photos via 64-bit perceptual hashing (pHash),
+    and transferring item custody via single-use links/QR codes.
+servers:
+  - url: https://sahfee.tech
+    description: Hosted Sahfee Cloud
+  - url: http://localhost:3000
+    description: Local Development / Self-Hosted Server
+paths:
+  /.well-known/sahfee-keys.json:
+    get:
+      summary: Get public Ed25519 signing keys (JWKS)
+      description: Returns public keys allowing any marketplace or SDK to verify Sahfee signatures offline.
+      responses:
+        "200":
+          description: Public JWKS payload
+  /api/v1:
+    get:
+      summary: API discovery index
+      responses:
+        "200":
+          description: Lists available endpoints, protocol version, and public key URL.
+  /api/v1/proofs:
+    get:
+      summary: List recent public proofs
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: List of public proofs (ownerSecretHash never exposed)
+    post:
+      summary: Create and sign a verified photo proof
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [imageDataUrl]
+              properties:
+                itemTitle:
+                  type: string
+                  example: iPhone 16 Pro 256GB
+                imageDataUrl:
+                  type: string
+                  description: Base64 image data URL (max 8 MB)
+                pHashHex:
+                  type: string
+                  description: Optional client-computed 16-char 64-bit DCT pHash
+                ownerLabel:
+                  type: string
+                  example: "@alex_deals"
+                liveness:
+                  type: object
+                  properties:
+                    score:
+                      type: number
+                    method:
+                      type: string
+                    screenCheckPassed:
+                      type: boolean
+      responses:
+        "201":
+          description: Created proof with Ed25519 signature, one-time ownerSecret, and clean self-verifying JPEG
+        "409":
+          description: Duplicate pHash detected (photo matches an existing proof)
+  /api/v1/proofs/{id}:
+    get:
+      summary: Get public proof record by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Public proof record
+        "404":
+          description: Proof not found
+    patch:
+      summary: Report item as stolen (owner-only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, ownerSecret]
+              properties:
+                action:
+                  type: string
+                  enum: [report_stolen]
+                ownerSecret:
+                  type: string
+      responses:
+        "200":
+          description: Proof flagged as reported_stolen
+        "403":
+          description: Invalid ownerSecret
+    delete:
+      summary: Delete proof (owner-only via x-sahfee-owner-secret header)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-sahfee-owner-secret
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Proof deleted
+  /api/v1/proofs/{id}/image:
+    get:
+      summary: Download clean self-verifying JPEG image
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Binary image with invisible SAHFEE:v1 Ed25519 receipt embedded
+        "404":
+          description: Image not found
+  /api/v1/proofs/{id}/transfer:
+    post:
+      summary: Create a single-use ownership transfer claim link
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ownerSecret]
+              properties:
+                ownerSecret:
+                  type: string
+                ttlHours:
+                  type: integer
+                  default: 48
+      responses:
+        "201":
+          description: Single-use claim token and scannable claimUrl
+  /api/v1/claims/{token}:
+    get:
+      summary: Inspect a single-use transfer offer
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Transfer offer metadata
+    post:
+      summary: Redeem transfer claim and become verified owner
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                buyerLabel:
+                  type: string
+      responses:
+        "200":
+          description: Ownership updated and fresh newOwnerSecret returned
+  /api/v1/verify:
+    post:
+      summary: Verify a listing photo, pHash, or proof link
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                imageDataUrl:
+                  type: string
+                  description: Checks invisible JPEG Ed25519 metadata first, then 64-bit pHash lookup
+                pHash:
+                  type: string
+                query:
+                  type: string
+                  description: Proof URL, proof ID, or item title
+                claimedSeller:
+                  type: string
+                  description: Optional seller handle to flag stolen-photo impersonators
+      responses:
+        "200":
+          description: Traffic-light verdict (authentic | stolen_or_reused | reported_stolen | unverified)

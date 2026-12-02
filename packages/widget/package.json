@@ -1,0 +1,15 @@
+{
+  "name": "@sahfee/widget",
+  "version": "0.1.0",
+  "description": "Zero-dependency MIT Web Component (<sahfee-badge>) for displaying verified live photo status on any marketplace listing.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/sahfee-badge.js",
+  "keywords": [
+    "sahfee",
+    "web-component",
+    "badge",
+    "marketplace",
+    "anti-fraud"
+  ]
+}

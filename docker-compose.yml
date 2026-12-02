@@ -1,0 +1,18 @@
+services:
+  sahfee:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_SAHFEE_ORIGIN=${NEXT_PUBLIC_SAHFEE_ORIGIN:-http://localhost:3000}
+      - SAHFEE_STORAGE_DRIVER=${SAHFEE_STORAGE_DRIVER:-local}
+      - SAHFEE_DATA_DIR=/app/.sahfee-data
+      - SAHFEE_SIGNING_PRIVATE_KEY=${SAHFEE_SIGNING_PRIVATE_KEY:-}
+    volumes:
+      - sahfee_data:/app/.sahfee-data
+    restart: unless-stopped
+
+volumes:
+  sahfee_data:

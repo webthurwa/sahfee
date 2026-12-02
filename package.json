@@ -1,0 +1,33 @@
+{
+  "name": "sahfee",
+  "version": "0.1.0",
+  "description": "Open-source live photo authenticity, perceptual hash stolen-image detection, and ownership transfer for peer-to-peer marketplaces.",
+  "license": "AGPL-3.0-only",
+  "private": false,
+  "scripts": {
+    "dev": "next dev",
+    "dev:https": "next dev --experimental-https",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test-architecture.mjs"
+  },
+  "dependencies": {
+    "@types/qrcode": "^1.5.6",
+    "next": "16.4.6",
+    "qrcode": "^1.5.4",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,9 @@
+.git
+.next
+node_modules
+.sahfee-data
+.env*
+!.env.example
+certificates
+*.log
+.DS_Store

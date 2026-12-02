@@ -1,0 +1,118 @@
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+# SAHFEE DEVELOPER GUIDE & AGENT DIRECTIVES
+
+> **Brand Name:** **Sahfee** (The brand name is strictly "Sahfee", NEVER "sahfee.tech", which is only the web URL)  
+> **Production Domain / URL:** `https://sahfee.tech`  
+> **Brand & Purpose:** Sahfee (clean, pure, authentic) guarantees physical possession, authentic ownership, and fraud-free transfer of items sold on peer-to-peer marketplaces (Facebook Marketplace, Craigslist, OfferUp).
+
+---
+
+## 1. Development, Updates & Deletion Instructions
+
+Every AI agent, engineer, or contributor modifying this repository must abide by these non-negotiable rules:
+
+1. **Next.js Header Preservation:** Never delete or alter the `<!-- BEGIN:nextjs-agent-rules -->` block at the top of this file.
+2. **Brand Name Consistency:** The application is called **Sahfee**. Do not refer to the app as "sahfee.tech"; `sahfee.tech` is strictly the web domain URL.
+3. **Accessibility & Mobile Ergonomics:**
+   - Touch targets must be at least $44 \times 44$px (`min-h-[44px] min-w-[44px]`).
+   - Contrast ratio must meet WCAG AA ($\ge 4.5:1$ for normal text, $\ge 3:1$ for large text).
+   - All interactive icons must have `aria-label` or `title` attributes and visible focus rings.
+   - Camera-driven UX: Viewfinder is the hero; never force camera permission prompts on cold page load.
+4. **Public Verification URL Schema:** Keep clean, predictable public URLs (`sahfee.tech/p/[id]` for proofs, `sahfee.tech/claim/[token]` for transfers, `sahfee.tech/verify` for image checks).
+5. **Zero Web3 Jargon on Client Surfaces:** Never expose terms like "wallet address", "mint gas", "smart contract", "NFT", "ERC-721", or "seed phrase" in user interfaces. Use human concepts: "Verified Live Photo", "Proof of Custody", "Transfer to Buyer".
+6. **Mobile-First Priority:** Test and verify all layout changes at mobile viewport widths (375px–430px) first before desktop. Marketplace buyers and sellers operate predominantly on mobile browsers.
+7. **UI State Completeness:** Every view or interactive component that fetches data, accesses device sensors (camera/microphone/location), or submits actions must explicitly handle all relevant UI states (Empty, Loading, Error, Permission Denied, Success).
+8. **Safe Deletions:** When updating APIs, storage adapters, or UI components, ensure previously persisted proofs continue to render without runtime errors.
+9. **Type Safety & Next.js Conventions:** Strict TypeScript is required. Follow App Router conventions with standard server and client component boundaries (`'use client'` only where browser APIs like camera, canvas, or clipboard are required).
+
+---
+
+## 2. Technical Wiki & Architectural Choices
+
+### 2.1 The Problem Sahfee Solves
+On peer-to-peer marketplaces:
+* **Image Hijacking & Ghost Listings:** Scammers download photos of an authentic item listed by a real seller and create a duplicate listing at a lower price to steal deposits.
+* **Unauthorized Arbitrage:** Middlemen repost someone else's item at a markup without possessing the item.
+* **Loss of Provenance:** Secondary buyers have no trustworthy way to verify if an item is authentic, previously reported stolen, or legitimate.
+
+### 2.2 Core Technical Choices & Rationale
+
+#### A. Mobile Web (PWA) First vs. Native Mobile App
+* **Decision:** Build a responsive Mobile Web App first (`sahfee.tech`).
+* **Why:** The buyer funnel cannot tolerate an app store install barrier. When a buyer taps a Sahfee verification link on Facebook Messenger, the proof page must render in Mobile Safari or Chrome in under one second.
+
+#### B. Next.js App Router (SSR) & Zero-Config Self-Hosting
+* **Decision:** Deploy via Next.js App Router (standalone Docker or any Node.js cloud host such as Cloud Run, Fly.io, Railway, or Vercel).
+* **Why:**
+  1. **Dynamic Open Graph (OG) Previews:** Facebook and WhatsApp link scrapers do not execute client-side JavaScript. SSR is mandatory so that sharing `sahfee.tech/p/[id]` dynamically generates an authentic preview card showing the real hosted item photo (`/api/v1/proofs/[id]/image`).
+  2. **Built-in REST API v1:** Handles Ed25519 proof signing, pHash lookups, image serving, and single-use ownership transfers with a pluggable `ProofStorageAdapter` (`local` disk + in-memory pHash index by default; extensible for PostgreSQL, SQLite, or S3/R2).
+  3. **Zero-Config Open-Source Dev:** Anyone can run `npm install && npm run dev` or `docker compose up` with zero external accounts or API keys.
+
+#### C. Clean Self-Verifying Photos (Ed25519 + Invisible JPEG Metadata) — Zero Web3/NFT Overhead
+* **Decision:** Sign canonical JSON proof manifests with standard **Ed25519** cryptography, publish public keys at `/.well-known/sahfee-keys.json` (JWKS), and embed the signed receipt invisibly inside JPEG `COM` (`SAHFEE:v1:`) metadata. Exported photos remain **100% clean by default** (with an optional corner-badge toggle).
+* **Why:** Marketplaces and P2P buyers reject blockchain/NFT friction, gas management, and ugly watermarks. Standard public-key cryptography gives offline-verifiable authenticity with zero crypto dependencies.
+
+#### D. Perceptual Hashing (pHash) Reverse-Image Armor
+* **Decision:** Generate 64-bit DCT perceptual hashes (`pHash`) of live-captured photos at creation time.
+* **Why:** Platforms like Facebook Marketplace strip EXIF/COM metadata and scammers take screenshots. With perceptual hashing, buyers can paste (`⌘V`) or drop any listing screenshot into `sahfee.tech/verify` to match stripped/compressed images back to the original signed proof and detect stolen photos.
+
+#### E. Unified Single-Use Ownership Transfer & Open Marketplace Packaging
+* **Transfer:** Sellers generate a single-use expiring transfer token rendered as both a real scannable QR code (for in-person pickup) and a shareable one-time link (`/claim/[token]`).
+* **Dual-Layer Open-Source Licensing:** Embeddable marketplace packages (`packages/sdk/`, `packages/widget/`, `public/embed.js`, `docs/`) are **MIT-licensed** so any marketplace can integrate `<sahfee-badge>` and offline verification freely; the Sahfee server application is **AGPL-3.0-only**.
+
+---
+
+## 3. UX Principles & Rules (Mandatory Implementation Guide)
+
+All UI/UX development across Sahfee must strictly adhere to the following 24 principles:
+
+1. **Error Prevention:** Prevent mistakes before they happen using validation, constraints, and smart defaults (e.g., disable camera capture if lighting is too low or phone is shaking violently).
+2. **Tesler’s Law:** Move complexity from the user to the system through automation and intelligent workflows (e.g., passive background liveness checks, automatic Ed25519 signing, invisible JPEG metadata embedding).
+3. **Visibility of System Status:** Always show users what the system is doing with clear feedback, live progress indicators, and visual timers.
+4. **Undo Over Confirm:** Prefer reversible actions with undo banners over disruptive, excessive modal confirmation dialogs.
+5. **Progressive Disclosure:** Show advanced details (SHA-256 digests, pHash fingerprints, Ed25519 key IDs, raw UTC timestamps) only when requested via a collapsed "Technical Proof" drawer.
+6. **Hick’s Law:** Reduce unnecessary choices to speed up decision-making. Keep primary screens focused on a single key call-to-action (e.g., "Start Capture", "Accept Transfer").
+7. **Working Memory Limits (4±1):** Users can only comfortably process a few meaningful chunks at once. Break complex verification steps into concise, bite-sized stages.
+8. **Recognition Over Recall:** Design interfaces users recognize instantly instead of forcing them to remember credentials, codes, or instructions.
+9. **Jakob’s Law:** Use familiar patterns users already understand from iOS/Android camera interfaces and e-commerce receipts.
+10. **Consistency Beats Cleverness:** Predictable systems scale better than overly creative interfaces. Use standard button placements, navigation bars, and icon conventions.
+11. **Gestalt Principles:** Group and style related elements consistently (e.g., keep item specs, seller credibility badges, and time stamps inside cohesive card surfaces).
+12. **Minimize Context Switching:** Reduce unnecessary navigation and screen transitions during the capture and transfer flows.
+13. **Keyboard-First UX:** Support shortcuts, keyboard navigation, and power-user workflows on desktop viewports.
+14. **Speed Perception > Raw Speed:** Perceived responsiveness matters more than technical latency. Use instant optimistic UI updates and smooth transitions.
+15. **Aesthetic-Usability Effect:** Beautiful, polished interfaces feel easier and more trustworthy to use—vital for an anti-fraud security platform.
+16. **Peak-End Rule:** Users remember peak moments and how experiences end. Make the final verification moment feel celebratory and reassuring.
+17. **Empty States Must Teach:** Every empty screen must clearly explain why there is no data and provide exactly one obvious next action.
+18. **Overlay Depth Control:** Avoid nested drawers/modals that confuse navigation and user orientation. Never stack modals over modals.
+19. **Accessibility First:** Ensure usability for keyboard, screen readers, and touch targets (minimum 44x44px hit areas, high contrast text).
+20. **Auditability & Explainability:** Users should always know what happened, why it happened, and who authorized it.
+21. **Automation Transparency:** Automated background actions (e.g., signing proofs, indexing perceptual hashes, saving frames) must be visible, understandable, and non-blocking.
+22. **Information Hierarchy:** Users should instantly know what matters most on a screen through clear typographic scale and visual weight.
+23. **Fitts’s Law:** Important actions (shutter buttons, claim buttons) must be large, reachable by thumb in the lower screen zone, and easy to interact with.
+24. **“Complex Backend, Simple Frontend”:** Hide Ed25519 cryptography, JPEG metadata segments, and perceptual hash indexing behind a calm, reassuring, and guided user experience.
+
+---
+
+## 4. UI States Specification
+
+Every screen in Sahfee must explicitly account for these 10 UI states:
+
+1. **Empty State:** Explain why the screen is empty and provide one prominent call-to-action (e.g., *"No items verified yet. Tap 'Verify New Item' to create your first digital passport"*).
+2. **Loading State:** Show the geometric shape of incoming content using animated skeleton placeholders—never a bare, frozen spinner.
+3. **Error State:** Clearly explain what went wrong in non-technical language, clarify whether it is a client or system issue, and provide a single-tap remediation action (e.g., *"Camera connection lost. Tap to re-open camera"*).
+4. **No Internet:** Never present a blank white screen. Cache previously loaded item passports in IndexedDB/LocalStorage and clearly banner: *"Offline: Showing cached proof"*.
+5. **Slow Network:** Show real step-by-step progress bars (e.g., *"Step 2 of 3: Uploading verification frame (64%)..."*) rather than frozen loaders, offering low-bandwidth fallback if available.
+6. **No Search Results:** Automatically correct common typos, suggest alternative keywords, and offer a direct action (e.g., *"Request a Sahfee proof from the seller"*).
+7. **Permission Denied:** Explain precisely why the permission is essential (e.g., *"Camera access is required to capture live proof of physical possession"*) and provide a direct button or step-by-step guide to enable it in browser settings.
+8. **Session Expired:** Automatically preserve unsubmitted capture frames or form inputs locally so zero progress is lost upon re-authenticating.
+9. **Form Validation:** Highlight invalid fields inline directly at the point of input with clear, constructive guidance on how to fix it before submission.
+10. **Success State:** Celebrate completion with reassuring visual cues (haptic vibration, checkmark animation, shareable link preview, and clear instructions on what to do next).

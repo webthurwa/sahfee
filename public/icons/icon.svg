@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="sahfeeGrad" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="50%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.04"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 1. The Shield Body (Authentic Provenance & Armor) -->
+  <path d="M 72 32 
+           L 440 32 
+           Q 476 32 476 68 
+           C 476 270 372 424 256 484 
+           C 140 424 36 270 36 68 
+           Q 36 32 72 32 Z" 
+        fill="url(#sahfeeGrad)" />
+
+  <!-- 2. Polished Inset Bevel Rim -->
+  <path d="M 84 50 
+           L 428 50 
+           Q 456 50 456 78 
+           C 456 258 360 398 256 454 
+           C 152 398 56 258 56 78 
+           Q 56 50 84 50 Z" 
+        fill="none" 
+        stroke="url(#rimGrad)" 
+        stroke-width="6" />
+
+  <!-- 3. Keyhole of Custody (Physical Possession & Title) -->
+  <path d="M 256 130 
+           C 279.2 130 298 148.8 298 172 
+           C 298 189.1 287.8 203.9 273.2 210.4 
+           L 282 254 
+           C 282 259.5 277.5 264 272 264 
+           L 240 264 
+           C 234.5 264 230 259.5 230 254 
+           L 238.8 210.4 
+           C 224.2 203.9 214 189.1 214 172 
+           C 214 148.8 232.8 130 256 130 Z" 
+        fill="#050508" />
+  <path d="M 256 130 
+           C 279.2 130 298 148.8 298 172 
+           C 298 189.1 287.8 203.9 273.2 210.4 
+           L 282 254 
+           C 282 259.5 277.5 264 272 264 
+           L 240 264 
+           C 234.5 264 230 259.5 230 254 
+           L 238.8 210.4 
+           C 224.2 203.9 214 189.1 214 172 
+           C 214 148.8 232.8 130 256 130 Z" 
+        fill="none" 
+        stroke="rgba(255,255,255,0.22)" 
+        stroke-width="3.5" />
+
+  <!-- 4. Affirmative Checkmark (Proof of Ownership) -->
+  <path d="M 138 280 L 230 372 L 374 204" 
+        fill="none" 
+        stroke="#ffffff" 
+        stroke-width="46" 
+        stroke-linecap="round" 
+        stroke-linejoin="round" />
+</svg>
