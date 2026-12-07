@@ -2,24 +2,31 @@
 
 **Stop peer-to-peer marketplace photo scams in 5 seconds.**
 
-Sahfee is an open-source live photo authenticity and anti-scam verification layer for peer-to-peer marketplaces (Facebook Marketplace, Craigslist, OfferUp, regional classifieds, and custom resale platforms).
+Sahfee is an open-source live photo authenticity, automatic stolen-photo blocking, and ownership handover layer for peer-to-peer marketplaces (Facebook Marketplace, Craigslist, OfferUp, regional classifieds, and custom resale platforms).
 
-No crypto wallets. No NFTs. No ugly forced watermarks.
+No crypto wallets. No NFTs. No ugly watermarks or fakeable photo stickers.
+
+> **Interactive Reference Storefront:** Try the live demo marketplace at **[demo.sahfee.tech](https://demo.sahfee.tech)** (powered by Sahfee REST API v1).
 
 ---
 
 ## Why Sahfee?
 
-Scammers steal real listing photos, repost them at a lower price, and disappear with buyer deposits. Sahfee stops image hijacking with two lightweight, standard web primitives:
+Scammers steal real listing photos, repost them at a lower price, and disappear with buyer deposits—or Photoshop fake "Verified" badges onto stolen pictures. Sahfee stops image hijacking with lightweight, standard web primitives:
 
-1. **Self-Verifying Clean Photos (Ed25519 + Invisible JPEG Metadata)**
-   When a seller snaps a live photo, Sahfee signs a compact proof manifest with **Ed25519** and embeds it invisibly inside the JPEG metadata (`SAHFEE:v1:`). Exported listing photos stay completely clean by default (with an optional corner-badge toggle).
-2. **Perceptual Hash Armor (64-bit DCT pHash)**
-   Even when a marketplace strips EXIF metadata or a scammer screenshots and crops the photo, Sahfee matches the 64-bit perceptual fingerprint in milliseconds—alerting buyers if the photo belongs to another owner or was reported stolen.
-3. **3-Second Traffic-Light Verification & Single-Use QR Transfers**
-   - `sahfee.tech/p/[id]` — Clean hero photo + 🟢/🔴 verdict + real Open Graph link preview.
-   - `sahfee.tech/verify` — Paste (`⌘V`), drop, or link-check any marketplace screenshot.
-   - `sahfee.tech/claim/[token]` — Real scannable QR code & one-time link to hand over verified ownership at pickup.
+1. **100% Clean Self-Verifying Photos (Ed25519 + Invisible JPEG Metadata)**
+   When a seller snaps a live photo, Sahfee signs a compact proof manifest with **Ed25519** and embeds it invisibly inside the JPEG `COM` segment (`SAHFEE:v1:`). Listing photos stay completely clean—**Sahfee never stamps badges or watermarks onto photos**, so scammers cannot Photoshop a fake sticker and buyers always verify live proof directly.
+2. **Automatic Upload-Time Perceptual Hash Blocking (64-bit DCT pHash)**
+   At capture time, Sahfee indexes a tiny **8-byte one-way visual fingerprint** (64-bit DCT pHash) in a 4×16-bit Pigeonhole index. Even when a marketplace strips EXIF metadata or a scammer screenshots and crops a photo, `POST /api/v1/verify` catches and blocks stolen, `in_transit`, or `reported_stolen` images in milliseconds before any buyer sees the fake listing.
+3. **In-Person & Third-Party Courier Handovers (`in_transit` Lock + 6-Digit Delivery PIN)**
+   - **In-Person Pickup (`mode: "in_person"`):** Single-use expiring QR code & claim link (`/claim/[token]`) to hand over verified ownership at meetup.
+   - **Third-Party Courier Delivery (`mode: "delivery"`, `requirePin: true`):** Immediately locks the proof to **`in_transit`** (blocking double-selling while on the road) and generates a CSPRNG **6-digit buyer delivery PIN** (`crypto.randomInt`). Sahfee stores only a per-token salted SHA-256 hash verified in constant time (`crypto.timingSafeEqual`) with a hard **5-attempt lockout**—working with any local courier or rider with zero courier API integration.
+   - **Shipped Marketplace Auto-Release (`mode: "delivery"`, `requirePin: false`):** Locks the item `in_transit` at dispatch; once the carrier webhook confirms delivery and escrow clears, the marketplace backend calls `POST /api/v1/claims/[token]` automatically.
+   - **Returned / Undelivered Rollback (`DELETE /api/v1/claims/[token]`):** Cancels an undelivered `in_transit` transfer (owner-authorized) and unlocks the proof cleanly back to `verified`.
+4. **Sub-Second Direct Verification**
+   - `sahfee.tech/p/[id]` — Clean hero photo + live verification verdict + Open Graph link preview.
+   - `sahfee.tech/verify` — Paste (`⌘V`), drop, or link-check any marketplace screenshot directly.
+   - `sahfee.tech/claim/[token]` — Redeem an in-person QR pickup or confirm a 6-digit courier delivery handover.
 
 ---
 
@@ -38,20 +45,35 @@ Open [http://localhost:3000](http://localhost:3000). On first boot, Sahfee autom
 
 ---
 
-## Integrate Into Any Marketplace (2 Lines of HTML)
+## Integrate Into Any Marketplace
 
-### 1. Drop-in Verification Badge (`@sahfee/widget` — MIT)
+### 1. Automatic Upload-Time Scam Gate (REST API v1)
 
-```html
-<script src="https://sahfee.tech/embed.js" defer></script>
-<sahfee-badge proof-id="shf_abc12345"></sahfee-badge>
+Screen every uploaded listing photo before publishing to automatically block stolen screenshots, `in_transit` items, or `reported_stolen` gear:
+
+```js
+const res = await fetch("https://sahfee.tech/api/v1/verify", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    imageDataUrl,
+    claimedSeller: currentUser.handle,
+  }),
+});
+
+const { verdict, match } = await res.json();
+if (
+  verdict === "stolen_or_reused" ||
+  verdict === "reported_stolen" ||
+  verdict === "in_transit"
+) {
+  return Response.json({ error: "Listing photo blocked", verdict, match }, { status: 403 });
+}
 ```
-
-Point `api-base="https://your-sahfee.example.com"` at your own self-hosted server, or set `theme="light"`.
 
 ### 2. Offline Cryptographic Verification (`@sahfee/sdk` — MIT)
 
-Verify any Sahfee proof offline using standard WebCrypto `Ed25519` and public keys from `/.well-known/sahfee-keys.json`:
+Verify any Sahfee proof offline using standard WebCrypto `Ed25519` and cached public keys from `/.well-known/sahfee-keys.json` (keeps working in ~2 ms even during upstream outages):
 
 ```js
 import { SahfeeClient, verifyProofOffline, extractProofFromJpeg } from "@sahfee/sdk";
@@ -64,19 +86,32 @@ const isValid = await verifyProofOffline(proof.signedProof, keys[0]);
 console.log("Ed25519 signature valid:", isValid);
 ```
 
-### 3. REST API v1
+### 3. Optional Tap-to-Verify Control (`@sahfee/widget` — MIT)
+
+Render a clickable tap-to-verify control **outside the photo frame** (never stamp visual badges onto listing images):
+
+```html
+<script src="https://sahfee.tech/embed.js" defer></script>
+<sahfee-badge proof-id="shf_abc12345"></sahfee-badge>
+```
+
+Point `api-base="https://your-sahfee.example.com"` at your own self-hosted server, or set `theme="light"`.
+
+### 4. REST API v1
 
 See the complete OpenAPI 3.1 spec in [`docs/openapi.yaml`](./docs/openapi.yaml) or hit `GET /api/v1` for machine-readable discovery:
 
 | Endpoint | Purpose |
 | :--- | :--- |
-| `POST /api/v1/proofs` | Create & Ed25519-sign a verified photo proof |
-| `GET /api/v1/proofs/[id]` | Fetch public proof metadata |
-| `GET /api/v1/proofs/[id]/image` | Serve clean self-verifying JPEG image |
+| `POST /api/v1/proofs` | Create & Ed25519-sign a verified live photo proof |
+| `GET /api/v1/proofs/[id]` | Fetch public proof metadata & status (`verified` / `in_transit` / `transferred` / `reported_stolen`) |
+| `GET /api/v1/proofs/[id]/image` | Serve clean self-verifying JPEG image with invisible `SAHFEE:v1:` receipt |
 | `PATCH /api/v1/proofs/[id]` | Report an item stolen (`ownerSecret` required) |
-| `POST /api/v1/proofs/[id]/transfer` | Generate a single-use QR / transfer link |
-| `POST /api/v1/claims/[token]` | Redeem ownership transfer |
-| `POST /api/v1/verify` | Verify photo (embedded Ed25519 + pHash fallback) or proof link |
+| `POST /api/v1/proofs/[id]/transfer` | Start an in-person QR handover or `in_transit` courier delivery (optional 6-digit CSPRNG buyer PIN) |
+| `GET /api/v1/claims/[token]` | Inspect a pending transfer offer (never exposes `deliveryPinHash`) |
+| `POST /api/v1/claims/[token]` | Redeem handover via in-person QR, 6-digit buyer delivery PIN (5-attempt lockout), or carrier delivery webhook |
+| `DELETE /api/v1/claims/[token]` | Cancel an undelivered `in_transit` transfer and unlock proof back to `verified` (`ownerSecret` required) |
+| `POST /api/v1/verify` | Verify photo (embedded Ed25519 + 64-bit pHash fallback) or proof link |
 | `GET /.well-known/sahfee-keys.json` | Public Ed25519 JWKS for offline verification |
 
 ---
