@@ -239,3 +239,36 @@ export function verifySecretHash(rawSecret: string, expectedHash: string): boole
   if (actual.length !== expected.length) return false;
   return crypto.timingSafeEqual(actual, expected);
 }
+
+/**
+ * Generates a cryptographically secure 6-digit delivery confirmation PIN (100000-999999)
+ * using Node's CSPRNG (crypto.randomInt).
+ */
+export function generateDeliveryPin(): string {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+/**
+ * Hashes a 6-digit delivery PIN salted with the unique high-entropy transfer token.
+ * Plaintext PINs are never persisted to disk or databases.
+ */
+export function hashDeliveryPin(token: string, rawPin: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(`sahfee-pin:v1:${token}:${rawPin.trim()}`)
+    .digest("hex");
+}
+
+/**
+ * Constant-time verification of a 6-digit delivery PIN against its salted hash.
+ */
+export function verifyDeliveryPinHash(
+  token: string,
+  rawPin: string,
+  expectedHash: string
+): boolean {
+  const actual = Buffer.from(hashDeliveryPin(token, rawPin), "hex");
+  const expected = Buffer.from(expectedHash, "hex");
+  if (actual.length !== expected.length) return false;
+  return crypto.timingSafeEqual(actual, expected);
+}

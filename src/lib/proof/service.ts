@@ -16,10 +16,13 @@ import {
 } from "./jpegMetadata";
 import {
   computeImageSha256,
+  generateDeliveryPin,
   generateOpaqueToken,
   getIssuerOrigin,
+  hashDeliveryPin,
   hashSecret,
   signProofManifest,
+  verifyDeliveryPinHash,
   verifySecretHash,
   verifySignedProof,
 } from "./signer";
@@ -27,8 +30,11 @@ import {
   LivenessSummary,
   ProofRecord,
   PublicProofRecord,
+  PublicTransferClaim,
   TransferClaim,
+  TransferMode,
   VerifyResult,
+  toPublicClaim,
   toPublicProof,
 } from "./types";
 
@@ -200,6 +206,23 @@ export async function verifyInput(params: {
       };
     }
 
+    if (record.status === "in_transit") {
+      return {
+        verdict: "in_transit",
+        headline: "Item In Transit — Not Available For Sale",
+        summary: `"${record.itemTitle}" is locked in transit for an active delivery handover. Do not send a deposit or buy this listing from another post.`,
+        queryPHash,
+        match: {
+          proof: publicProof,
+          matchSource,
+          signatureValid,
+          similarityPercent,
+          hammingDistance,
+          sellerMismatch,
+        },
+      };
+    }
+
     if (sellerMismatch) {
       return {
         verdict: "stolen_or_reused",
@@ -321,7 +344,18 @@ export async function createTransferClaim(params: {
   proofId: string;
   ownerSecret: string;
   ttlHours?: number;
-}): Promise<{ claim: TransferClaim; claimUrl: string }> {
+  mode?: TransferMode;
+  requirePin?: boolean;
+  carrierName?: string;
+  trackingRef?: string;
+  buyerHint?: string;
+}): Promise<{
+  claim: PublicTransferClaim;
+  claimUrl: string;
+  proof: PublicProofRecord;
+  /** Returned once at creation time so the marketplace can deliver it privately to the buyer */
+  deliveryPin?: string;
+}> {
   const storage = getProofStorage();
   const record = await storage.getProof(params.proofId);
   if (!record) {
@@ -336,9 +370,19 @@ export async function createTransferClaim(params: {
     throw new Error("Only the verified owner can create a transfer link for this proof.");
   }
 
-  const ttlMs = Math.min(168, Math.max(1, params.ttlHours ?? 48)) * 3600 * 1000;
+  const mode: TransferMode = params.mode === "delivery" ? "delivery" : "in_person";
+  const pinRequired = mode === "delivery" ? params.requirePin !== false : Boolean(params.requirePin);
+  const defaultTtl = mode === "delivery" ? 168 : 48; // up to 7 days for shipped/couriered items
+  const ttlMs = Math.min(336, Math.max(1, params.ttlHours ?? defaultTtl)) * 3600 * 1000;
   const now = new Date();
   const token = `${record.proofId}-${generateOpaqueToken(16)}`;
+
+  let deliveryPin: string | undefined;
+  let deliveryPinHash: string | undefined;
+  if (pinRequired) {
+    deliveryPin = generateDeliveryPin();
+    deliveryPinHash = hashDeliveryPin(token, deliveryPin);
+  }
 
   const claim: TransferClaim = {
     token,
@@ -346,19 +390,38 @@ export async function createTransferClaim(params: {
     itemTitle: record.itemTitle,
     imageUrl: record.imageUrl,
     sellerLabel: record.ownerLabel,
+    mode,
+    pinRequired,
+    deliveryPinHash,
+    failedAttempts: 0,
+    maxAttempts: 5,
+    carrierName: params.carrierName?.trim().slice(0, 60) || undefined,
+    trackingRef: params.trackingRef?.trim().slice(0, 80) || undefined,
+    buyerHint: params.buyerHint?.trim().slice(0, 80) || undefined,
     createdAt: now.toISOString(),
     expiresAt: new Date(now.getTime() + ttlMs).toISOString(),
   };
 
+  let updatedRecord = record;
+  if (mode === "delivery") {
+    updatedRecord = {
+      ...record,
+      status: "in_transit",
+    };
+    await storage.saveProof(updatedRecord);
+  }
+
   await storage.saveClaim(claim);
 
   return {
-    claim,
+    claim: toPublicClaim(claim),
     claimUrl: `${getIssuerOrigin()}/claim/${token}`,
+    proof: toPublicProof(updatedRecord),
+    ...(deliveryPin ? { deliveryPin } : {}),
   };
 }
 
-export async function getTransferClaim(token: string): Promise<TransferClaim | null> {
+export async function getTransferClaim(token: string): Promise<PublicTransferClaim | null> {
   const storage = getProofStorage();
   const claim = await storage.getClaim(token);
   if (!claim) return null;
@@ -368,17 +431,43 @@ export async function getTransferClaim(token: string): Promise<TransferClaim | n
     return null;
   }
 
-  return claim;
+  return toPublicClaim(claim);
 }
 
 export async function redeemTransferClaim(params: {
   token: string;
   buyerLabel?: string;
+  deliveryPin?: string;
 }): Promise<{ proof: PublicProofRecord; newOwnerSecret: string }> {
   const storage = getProofStorage();
-  const claim = await getTransferClaim(params.token);
-  if (!claim) {
+  const claim = await storage.getClaim(params.token);
+  if (!claim || new Date(claim.expiresAt).getTime() < Date.now()) {
+    if (claim) await storage.deleteClaim(params.token);
     throw new Error("This transfer link is invalid, already used, or expired.");
+  }
+
+  // Enforce salted 6-digit delivery PIN with hard brute-force lockout (5 attempts)
+  if (claim.pinRequired && claim.deliveryPinHash) {
+    const maxAttempts = claim.maxAttempts ?? 5;
+    const failedAttempts = claim.failedAttempts ?? 0;
+
+    if (failedAttempts >= maxAttempts) {
+      await storage.deleteClaim(params.token);
+      throw new Error("Delivery PIN locked after too many failed attempts. Ask the seller or marketplace to issue a new handover.");
+    }
+
+    const suppliedPin = (params.deliveryPin || "").trim();
+    if (!/^\d{6}$/.test(suppliedPin) || !verifyDeliveryPinHash(claim.token, suppliedPin, claim.deliveryPinHash)) {
+      const nextFailed = failedAttempts + 1;
+      if (nextFailed >= maxAttempts) {
+        await storage.deleteClaim(params.token);
+        throw new Error("Incorrect delivery PIN. Transfer locked after 5 failed attempts.");
+      }
+      await storage.saveClaim({ ...claim, failedAttempts: nextFailed });
+      throw new Error(
+        `Incorrect 6-digit delivery PIN. ${maxAttempts - nextFailed} attempt(s) remaining.`
+      );
+    }
   }
 
   const record = await storage.getProof(claim.proofId);
@@ -386,7 +475,7 @@ export async function redeemTransferClaim(params: {
     throw new Error("Associated proof record was not found.");
   }
 
-  const newBuyerLabel = (params.buyerLabel || "Verified Buyer").trim().slice(0, 80);
+  const newBuyerLabel = (params.buyerLabel || claim.buyerHint || "Verified Buyer").trim().slice(0, 80);
   const newOwnerSecret = generateOpaqueToken(24);
   const transferredAt = new Date().toISOString();
 
@@ -403,6 +492,9 @@ export async function redeemTransferClaim(params: {
         fromLabel: record.ownerLabel,
         toLabel: newBuyerLabel,
         transferredAt,
+        mode: claim.mode,
+        carrierName: claim.carrierName,
+        trackingRef: claim.trackingRef,
       },
     ],
   };
@@ -414,6 +506,40 @@ export async function redeemTransferClaim(params: {
     proof: toPublicProof(updated),
     newOwnerSecret,
   };
+}
+
+export async function cancelTransferClaim(params: {
+  token: string;
+  ownerSecret: string;
+}): Promise<{ proof: PublicProofRecord; cancelled: true }> {
+  const storage = getProofStorage();
+  const claim = await storage.getClaim(params.token);
+  if (!claim) {
+    throw new Error("Pending transfer not found or already completed.");
+  }
+
+  const record = await storage.getProof(claim.proofId);
+  if (!record) {
+    await storage.deleteClaim(params.token);
+    throw new Error("Associated proof record not found.");
+  }
+
+  if (!params.ownerSecret || !verifySecretHash(params.ownerSecret, record.ownerSecretHash)) {
+    throw new Error("Only the current verified owner can cancel a pending delivery transfer.");
+  }
+
+  await storage.deleteClaim(params.token);
+
+  let updated = record;
+  if (record.status === "in_transit") {
+    updated = {
+      ...record,
+      status: "verified",
+    };
+    await storage.saveProof(updated);
+  }
+
+  return { proof: toPublicProof(updated), cancelled: true };
 }
 
 export async function reportProofStolen(params: {

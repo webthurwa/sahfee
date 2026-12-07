@@ -12,7 +12,15 @@ export async function POST(
   try {
     const { id } = await params;
     const body = await req.json();
-    const { ownerSecret, ttlHours } = body;
+    const {
+      ownerSecret,
+      ttlHours,
+      mode,
+      requirePin,
+      carrierName,
+      trackingRef,
+      buyerHint,
+    } = body;
 
     if (!ownerSecret || typeof ownerSecret !== "string") {
       return NextResponse.json(
@@ -25,6 +33,11 @@ export async function POST(
       proofId: id,
       ownerSecret,
       ttlHours: typeof ttlHours === "number" ? ttlHours : undefined,
+      mode: mode === "delivery" ? "delivery" : "in_person",
+      requirePin: typeof requirePin === "boolean" ? requirePin : undefined,
+      carrierName: typeof carrierName === "string" ? carrierName : undefined,
+      trackingRef: typeof trackingRef === "string" ? trackingRef : undefined,
+      buyerHint: typeof buyerHint === "string" ? buyerHint : undefined,
     });
 
     return NextResponse.json(result, { status: 201 });

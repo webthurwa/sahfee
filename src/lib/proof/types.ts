@@ -5,7 +5,9 @@
  * Designed for direct use by Sahfee Server and third-party marketplace SDKs.
  */
 
-export type ProofStatus = "verified" | "transferred" | "reported_stolen";
+export type ProofStatus = "verified" | "in_transit" | "transferred" | "reported_stolen";
+
+export type TransferMode = "in_person" | "delivery";
 
 export interface LivenessSummary {
   score: number;
@@ -42,6 +44,9 @@ export interface TransferHistoryEntry {
   fromLabel: string;
   toLabel: string;
   transferredAt: string;
+  mode?: TransferMode;
+  carrierName?: string;
+  trackingRef?: string;
 }
 
 export interface ProofRecord {
@@ -75,12 +80,30 @@ export interface TransferClaim {
   itemTitle: string;
   imageUrl: string;
   sellerLabel: string;
+  mode: TransferMode;
+  pinRequired: boolean;
+  /** Salted SHA-256 digest of the 6-digit buyer delivery PIN (never exposed publicly) */
+  deliveryPinHash?: string;
+  failedAttempts?: number;
+  maxAttempts?: number;
+  carrierName?: string;
+  trackingRef?: string;
+  buyerHint?: string;
   expiresAt: string;
   createdAt: string;
 }
 
+export type PublicTransferClaim = Omit<TransferClaim, "deliveryPinHash">;
+
+export function toPublicClaim(claim: TransferClaim): PublicTransferClaim {
+  const { deliveryPinHash: _pinHash, ...pub } = claim;
+  void _pinHash;
+  return pub;
+}
+
 export type VerifyVerdict =
   | "authentic"
+  | "in_transit"
   | "stolen_or_reused"
   | "reported_stolen"
   | "unverified";

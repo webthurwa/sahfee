@@ -150,7 +150,7 @@ paths:
           description: Image not found
   /api/v1/proofs/{id}/transfer:
     post:
-      summary: Create a single-use ownership transfer claim link
+      summary: Create an in-person QR or courier delivery handover (locks proof in_transit for delivery)
       parameters:
         - name: id
           in: path
@@ -167,15 +167,31 @@ paths:
               properties:
                 ownerSecret:
                   type: string
+                mode:
+                  type: string
+                  enum: [in_person, delivery]
+                  default: in_person
+                requirePin:
+                  type: boolean
+                  description: Generates a CSPRNG 6-digit buyer delivery PIN (default true when mode=delivery; set false for marketplace escrow auto-release)
+                carrierName:
+                  type: string
+                  example: DHL Express
+                trackingRef:
+                  type: string
+                  example: DHL-88412093
+                buyerHint:
+                  type: string
+                  example: "@jordan_buys"
                 ttlHours:
                   type: integer
                   default: 48
       responses:
         "201":
-          description: Single-use claim token and scannable claimUrl
+          description: Single-use claim token, updated proof (in_transit if mode=delivery), and one-time 6-digit deliveryPin (when requirePin=true)
   /api/v1/claims/{token}:
     get:
-      summary: Inspect a single-use transfer offer
+      summary: Inspect a single-use transfer offer (never exposes deliveryPinHash)
       parameters:
         - name: token
           in: path
@@ -184,9 +200,9 @@ paths:
             type: string
       responses:
         "200":
-          description: Transfer offer metadata
+          description: Public transfer offer metadata
     post:
-      summary: Redeem transfer claim and become verified owner
+      summary: Redeem transfer claim (in-person QR, 6-digit buyer delivery PIN, or marketplace escrow webhook)
       parameters:
         - name: token
           in: path
@@ -201,9 +217,30 @@ paths:
               properties:
                 buyerLabel:
                   type: string
+                deliveryPin:
+                  type: string
+                  description: Required 6-digit buyer confirmation PIN when claim.pinRequired is true (locked after 5 failed attempts)
       responses:
         "200":
           description: Ownership updated and fresh newOwnerSecret returned
+        "403":
+          description: Invalid or locked 6-digit delivery PIN
+    delete:
+      summary: Cancel an undelivered in_transit transfer and unlock proof back to verified (owner-only)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-sahfee-owner-secret
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Pending transfer cancelled and proof unlocked back to verified
   /api/v1/verify:
     post:
       summary: Verify a listing photo, pHash, or proof link
@@ -227,4 +264,4 @@ paths:
                   description: Optional seller handle to flag stolen-photo impersonators
       responses:
         "200":
-          description: Traffic-light verdict (authentic | stolen_or_reused | reported_stolen | unverified)
+          description: Traffic-light verdict (authentic | in_transit | stolen_or_reused | reported_stolen | unverified)
