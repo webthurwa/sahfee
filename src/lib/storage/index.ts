@@ -2,10 +2,11 @@
  * Storage Adapter Factory
  *
  * Defaults to zero-config `local` storage for frictionless open-source development
- * and single-node Docker deployments. Community/production adapters (PostgreSQL,
- * SQLite, S3/R2) can be registered here behind `ProofStorageAdapter`.
+ * and single-node Docker deployments. Set `SAHFEE_STORAGE_DRIVER=firebase` to use
+ * Cloud Firestore + Cloud Storage on Firebase App Hosting / Cloud Run.
  */
 
+import { FirebaseProofStorageAdapter } from "./firebaseAdapter";
 import { LocalProofStorageAdapter } from "./localAdapter";
 import { ProofStorageAdapter } from "./types";
 
@@ -13,12 +14,24 @@ declare global {
   var __sahfeeStorageAdapter: ProofStorageAdapter | undefined;
 }
 
+function resolveDriverName(): "local" | "firebase" {
+  const raw = (process.env.SAHFEE_STORAGE_DRIVER || "local").trim().toLowerCase();
+  if (raw === "firebase" || raw === "firestore") {
+    return "firebase";
+  }
+  return "local";
+}
+
 export function getProofStorage(): ProofStorageAdapter {
-  if (global.__sahfeeStorageAdapter) {
+  const desired = resolveDriverName();
+  if (global.__sahfeeStorageAdapter && global.__sahfeeStorageAdapter.driverName === desired) {
     return global.__sahfeeStorageAdapter;
   }
 
-  global.__sahfeeStorageAdapter = new LocalProofStorageAdapter();
+  global.__sahfeeStorageAdapter =
+    desired === "firebase"
+      ? new FirebaseProofStorageAdapter()
+      : new LocalProofStorageAdapter();
   return global.__sahfeeStorageAdapter;
 }
 
