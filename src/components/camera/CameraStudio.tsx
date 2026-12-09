@@ -26,11 +26,18 @@ import { computePHashFromCanvas } from "@/lib/phash/perceptualHash";
 import { cachePassportLocally, deleteCachedPassportLocally } from "@/lib/cache/offlineStore";
 import { exportPhotoToDevice } from "@/utils/photoExport";
 import {
+  getDefaultPrivacyMode,
   getOwnerSecret,
   getSellerLabel,
+  prepareHkdfOwnership,
   removeOwnerSecret,
   saveOwnerSecret,
 } from "@/lib/session/sellerSecrets";
+import {
+  evaluateVisualAnchorMatch,
+  extractVisualDescriptorFromDataUrl,
+} from "@/lib/vision/anchorMatcher";
+import type { PrivacyMode, VisualDescriptor } from "@/lib/proof/types";
 
 export interface CapturedItem {
   id: string;
@@ -39,7 +46,9 @@ export interface CapturedItem {
   itemTitle: string;
   passportHash: string;
   pHashFingerprint: string;
-  status: "verified" | "transferred" | "reported_stolen";
+  status: "verified" | "transferred" | "reported_stolen" | "disputed" | "revoked_by_challenge";
+  privacyMode?: PrivacyMode;
+  attachedImages?: Array<{ proofId: string; dataUrl: string; role: string }>;
   livenessAttestation?: {
     challengeType: string;
     confidenceScore: number;
@@ -116,6 +125,7 @@ export function CameraStudio({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const nativeCameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const analyzerRef = useRef<PassiveLivenessAnalyzer | null>(null);
 
@@ -135,7 +145,17 @@ export function CameraStudio({
     pHash: string;
     liveness: PassiveLivenessSnapshot;
     source: "live_camera" | "native_camera";
+    visualDescriptor?: VisualDescriptor | null;
   } | null>(null);
+  const [galleryQueue, setGalleryQueue] = useState<
+    Array<{
+      id: string;
+      dataUrl: string;
+      pHash: string;
+      visualDescriptor?: VisualDescriptor | null;
+    }>
+  >([]);
+  const [privacyMode, setPrivacyMode] = useState<PrivacyMode>(() => getDefaultPrivacyMode());
   const [itemTitle, setItemTitle] = useState<string>("");
   const [includeCornerBadge, setIncludeCornerBadge] = useState<boolean>(false);
 
@@ -277,7 +297,7 @@ export function CameraStudio({
     }
   };
 
-  const snapLivePhoto = () => {
+  const snapLivePhoto = async () => {
     if (!videoRef.current || !canvasRef.current) return;
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -297,15 +317,81 @@ export function CameraStudio({
     }
 
     const cleanDataUrl = canvas.toDataURL("image/jpeg", 0.92);
+    const visualDescriptor = await extractVisualDescriptorFromDataUrl(cleanDataUrl);
     stopCamera();
     setDraftPhoto({
       dataUrl: cleanDataUrl,
       pHash,
       liveness,
       source: "live_camera",
+      visualDescriptor,
     });
     setSubmitError("");
     setStage("preview");
+  };
+
+  const handleGalleryMultiSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith("image/"));
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    const limited = files.slice(0, 8);
+    const processed: Array<{
+      id: string;
+      dataUrl: string;
+      pHash: string;
+      visualDescriptor?: VisualDescriptor | null;
+    }> = [];
+
+    for (let i = 0; i < limited.length; i++) {
+      const file = limited[i];
+      const item = await new Promise<{
+        id: string;
+        dataUrl: string;
+        pHash: string;
+        visualDescriptor?: VisualDescriptor | null;
+      } | null>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const rawUrl = ev.target?.result as string;
+          const img = new Image();
+          img.onload = async () => {
+            const c = document.createElement("canvas");
+            const maxDim = 1600;
+            const scale = Math.min(1, maxDim / Math.max(img.width || 1280, img.height || 720));
+            c.width = Math.round((img.width || 1280) * scale);
+            c.height = Math.round((img.height || 720) * scale);
+            const ctx = c.getContext("2d");
+            if (!ctx) {
+              resolve(null);
+              return;
+            }
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            let pHash = "";
+            try {
+              pHash = computePHashFromCanvas(c).hex;
+            } catch {
+              pHash = "";
+            }
+            const dataUrl = c.toDataURL("image/jpeg", 0.9);
+            const visualDescriptor = await extractVisualDescriptorFromDataUrl(dataUrl);
+            resolve({ id: `gal_${Date.now()}_${i}`, dataUrl, pHash, visualDescriptor });
+          };
+          img.onerror = () => resolve(null);
+          img.src = rawUrl;
+        };
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
+      if (item) processed.push(item);
+    }
+
+    if (processed.length > 0) {
+      setGalleryQueue(processed);
+      setSubmitError("");
+      // Immediately open the live viewfinder to capture the mandatory 1 Live Anchor Shot
+      startCamera(facingMode);
+    }
   };
 
   const handleNativeCameraFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -333,20 +419,24 @@ export function CameraStudio({
           pHash = "";
         }
 
-        stopCamera();
-        setDraftPhoto({
-          dataUrl: canvas.toDataURL("image/jpeg", 0.92),
-          pHash,
-          liveness: {
-            confidenceScore: 92,
-            isScreenSuspected: false,
-            isLiveMotionDetected: true,
-            lightingStatus: "optimal",
-          },
-          source: "native_camera",
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+        extractVisualDescriptorFromDataUrl(dataUrl).then((visualDescriptor) => {
+          stopCamera();
+          setDraftPhoto({
+            dataUrl,
+            pHash,
+            liveness: {
+              confidenceScore: 92,
+              isScreenSuspected: false,
+              isLiveMotionDetected: true,
+              lightingStatus: "optimal",
+            },
+            source: "native_camera",
+            visualDescriptor,
+          });
+          setSubmitError("");
+          setStage("preview");
         });
-        setSubmitError("");
-        setStage("preview");
       };
       img.src = rawUrl;
     };
@@ -390,6 +480,85 @@ export function CameraStudio({
     const resolvedTitle = itemTitle.trim() || "Verified Item";
 
     try {
+      const hkdf = await prepareHkdfOwnership();
+
+      if (galleryQueue.length > 0) {
+        // Pillar 1: Gallery Multi-Select + 1 Live Anchor Shot
+        const res = await fetch("/api/v1/proofs/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            itemTitle: resolvedTitle,
+            ownerLabel: getSellerLabel(),
+            privacyMode,
+            ownerSecretHash: hkdf?.ownerSecretHash,
+            secretSalt: hkdf?.secretSalt,
+            anchor: {
+              imageDataUrl: draftPhoto.dataUrl,
+              pHashHex: draftPhoto.pHash || undefined,
+              visualDescriptor: draftPhoto.visualDescriptor || undefined,
+              liveness: {
+                score: draftPhoto.liveness.confidenceScore,
+                method:
+                  draftPhoto.source === "live_camera"
+                    ? "Live Anchor Shot (Passive Liveness)"
+                    : "Device Camera Anchor",
+                screenCheckPassed: !draftPhoto.liveness.isScreenSuspected,
+                verifiedAt: new Date().toISOString(),
+              },
+            },
+            galleryPhotos: galleryQueue.map((g) => ({
+              imageDataUrl: g.dataUrl,
+              pHashHex: g.pHash || undefined,
+              visualDescriptor: g.visualDescriptor || undefined,
+            })),
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Could not verify gallery batch with Live Anchor Shot.");
+        }
+
+        const effectiveSecret = hkdf?.ownerSecret || data.ownerSecret;
+        if (data.masterProof?.proofId && effectiveSecret) {
+          saveOwnerSecret(data.masterProof.proofId, effectiveSecret, hkdf?.secretSalt);
+        }
+
+        const anchorSelfImg =
+          data.selfVerifyingImages?.[0]?.dataUrl || draftPhoto.dataUrl;
+        const saved: CapturedItem = {
+          id: data.masterProof.proofId,
+          timestamp: new Date(data.masterProof.capturedAt).toLocaleString("en-US", {
+            dateStyle: "medium",
+            timeStyle: "short",
+          }),
+          imageDataUrl: anchorSelfImg,
+          itemTitle: `${resolvedTitle} (${galleryQueue.length + 1} photos)`,
+          passportHash: data.masterProof.signedProof.signature,
+          pHashFingerprint: data.masterProof.pHashHex,
+          status: "verified",
+          privacyMode,
+          attachedImages: data.selfVerifyingImages || [],
+          livenessAttestation: {
+            challengeType: data.masterProof.liveness.method,
+            confidenceScore: data.masterProof.liveness.score,
+            moireStatus: data.masterProof.liveness.screenCheckPassed ? "Clean" : "Screen Warning",
+            tremorStatus: `Live Anchor + ${galleryQueue.length} Gallery`,
+            verifiedAt: data.masterProof.capturedAt,
+          },
+        };
+
+        setVerifiedItem(saved);
+        setDraftPhoto(null);
+        setGalleryQueue([]);
+        setStage("ready");
+        onSavedPassport(saved);
+        cachePassportLocally(saved).catch(() => {});
+        return;
+      }
+
+      // Single Live Photo Capture
       const res = await fetch("/api/v1/proofs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -398,6 +567,10 @@ export function CameraStudio({
           imageDataUrl: draftPhoto.dataUrl,
           pHashHex: draftPhoto.pHash || undefined,
           ownerLabel: getSellerLabel(),
+          privacyMode,
+          ownerSecretHash: hkdf?.ownerSecretHash,
+          secretSalt: hkdf?.secretSalt,
+          visualDescriptor: draftPhoto.visualDescriptor || undefined,
           liveness: {
             score: draftPhoto.liveness.confidenceScore,
             method:
@@ -415,8 +588,9 @@ export function CameraStudio({
         throw new Error(data.error || "Could not sign verified photo.");
       }
 
-      if (data.proof?.proofId && data.ownerSecret) {
-        saveOwnerSecret(data.proof.proofId, data.ownerSecret);
+      const effectiveSecret = hkdf?.ownerSecret || data.ownerSecret;
+      if (data.proof?.proofId && effectiveSecret) {
+        saveOwnerSecret(data.proof.proofId, effectiveSecret, hkdf?.secretSalt);
       }
 
       const saved: CapturedItem = {
@@ -430,6 +604,7 @@ export function CameraStudio({
         passportHash: data.proof.signedProof.signature,
         pHashFingerprint: data.proof.pHashHex,
         status: "verified",
+        privacyMode,
         livenessAttestation: {
           challengeType: data.proof.liveness.method,
           confidenceScore: data.proof.liveness.score,
@@ -549,7 +724,7 @@ export function CameraStudio({
         />
       ) : (
         <div className="flex flex-col gap-4">
-          {/* Hidden native camera input for instant mobile fallback / desktop capture */}
+          {/* Hidden native camera & gallery multi-select inputs */}
           <input
             ref={nativeCameraInputRef}
             type="file"
@@ -558,6 +733,15 @@ export function CameraStudio({
             aria-label="Take photo with device camera"
             className="hidden"
             onChange={handleNativeCameraFile}
+          />
+          <input
+            ref={galleryInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            aria-label="Select up to 8 gallery photos to anchor with 1 live shot"
+            className="hidden"
+            onChange={handleGalleryMultiSelect}
           />
           <canvas ref={canvasRef} className="hidden" />
 
@@ -605,11 +789,11 @@ export function CameraStudio({
                   </button>
                   <button
                     type="button"
-                    onClick={() => nativeCameraInputRef.current?.click()}
+                    onClick={() => galleryInputRef.current?.click()}
                     className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-200 transition cursor-pointer"
                   >
-                    <ImageIcon className="w-4 h-4 text-zinc-400" />
-                    <span>Device Camera</span>
+                    <ImageIcon className="w-4 h-4 text-emerald-400" />
+                    <span>Gallery (Up to 8) + 1 Live Anchor</span>
                   </button>
                 </div>
               </div>
@@ -653,7 +837,11 @@ export function CameraStudio({
               <>
                 <div className="absolute top-3.5 left-3.5 flex items-center gap-2 rounded-full bg-black/75 backdrop-blur-md px-3 py-1.5 text-[11px] font-semibold text-emerald-400 border border-emerald-500/30">
                   <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>Live</span>
+                  <span>
+                    {galleryQueue.length > 0
+                      ? `Live Anchor for ${galleryQueue.length} Gallery Photo${galleryQueue.length > 1 ? "s" : ""}`
+                      : "Live"}
+                  </span>
                 </div>
 
                 <div className="absolute top-3.5 right-3.5 flex items-center gap-2">
@@ -751,6 +939,71 @@ export function CameraStudio({
 
           {stage === "preview" && draftPhoto && (
             <div className="rounded-3xl bg-zinc-900/70 border border-white/10 p-4 sm:p-5 flex flex-col gap-3.5">
+              {galleryQueue.length > 0 && (
+                <div className="rounded-2xl bg-black/50 border border-emerald-500/20 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-emerald-300">
+                      Live Anchor + {galleryQueue.length} Gallery Photo{galleryQueue.length > 1 ? "s" : ""}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setGalleryQueue([])}
+                      className="text-[11px] text-zinc-400 hover:text-white underline cursor-pointer"
+                    >
+                      Clear gallery
+                    </button>
+                  </div>
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {galleryQueue.map((g, idx) => {
+                      const match = evaluateVisualAnchorMatch({
+                        anchorDescriptor: draftPhoto.visualDescriptor,
+                        candidateDescriptor: g.visualDescriptor,
+                        anchorPHash: draftPhoto.pHash,
+                        candidatePHash: g.pHash,
+                      });
+                      return (
+                        <div
+                          key={g.id}
+                          className="relative shrink-0 w-20 rounded-xl overflow-hidden border border-white/15 bg-black"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={g.dataUrl}
+                            alt={`Gallery ${idx + 1}`}
+                            className="h-16 w-20 object-cover"
+                          />
+                          <button
+                            type="button"
+                            aria-label={`Remove gallery photo ${idx + 1}`}
+                            onClick={() =>
+                              setGalleryQueue((prev) => prev.filter((item) => item.id !== g.id))
+                            }
+                            className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/80 text-white text-[10px] font-bold flex items-center justify-center cursor-pointer"
+                          >
+                            &times;
+                          </button>
+                          <div
+                            className={`px-1 py-0.5 text-[9px] font-bold text-center truncate ${
+                              match.verdict === "mismatch"
+                                ? "bg-red-500/90 text-white"
+                                : match.verdict === "detail_angle"
+                                  ? "bg-amber-500/90 text-zinc-950"
+                                  : "bg-emerald-500/90 text-zinc-950"
+                            }`}
+                          >
+                            {match.verdict === "mismatch"
+                              ? "Mismatch"
+                              : match.verdict === "detail_angle"
+                                ? `Detail ${match.scorePercent}%`
+                                : `${match.scorePercent}% Match`}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label htmlFor="item-title-input" className="text-xs font-semibold text-zinc-300 block mb-1.5">
                   Item Name <span className="text-zinc-500 font-normal">(optional)</span>
@@ -760,10 +1013,27 @@ export function CameraStudio({
                   type="text"
                   value={itemTitle}
                   onChange={(e) => setItemTitle(e.target.value)}
-                  placeholder="e.g. iPhone 16 Pro 256GB, Sony A7 IV"
+                  placeholder="e.g. 2020 Toyota Corolla SE, iPhone 16 Pro"
                   className="w-full min-h-[44px] rounded-xl bg-black/60 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 border border-white/10 focus:border-emerald-500 focus:outline-none"
                 />
               </div>
+
+              <label className="flex items-center justify-between gap-3 rounded-xl bg-black/40 px-3.5 py-2.5 border border-white/5 cursor-pointer min-h-[44px]">
+                <div>
+                  <span className="text-xs font-semibold text-zinc-200 block">
+                    Hash-Only Private Mode (don&apos;t store photo on Sahfee)
+                  </span>
+                  <span className="text-[11px] text-zinc-400">
+                    Keeps your raw photo off Sahfee servers while still indexing pHash stolen-photo armor
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={privacyMode === "hash_only"}
+                  onChange={(e) => setPrivacyMode(e.target.checked ? "hash_only" : "standard")}
+                  className="h-4 w-4 accent-emerald-500 cursor-pointer"
+                />
+              </label>
 
               <label className="flex items-center justify-between gap-3 rounded-xl bg-black/40 px-3.5 py-2.5 border border-white/5 cursor-pointer min-h-[44px]">
                 <div>
@@ -806,7 +1076,13 @@ export function CameraStudio({
                   className="flex-1 min-h-[48px] flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-sm font-bold text-zinc-950 transition shadow-lg shadow-emerald-500/20 cursor-pointer disabled:opacity-50"
                 >
                   <ShieldCheck className="w-4 h-4" />
-                  <span>{isSigning ? "Signing Photo..." : "Create Verified Photo"}</span>
+                  <span>
+                    {isSigning
+                      ? "Signing..."
+                      : galleryQueue.length > 0
+                        ? `Verify Anchor + ${galleryQueue.length} Photo${galleryQueue.length > 1 ? "s" : ""}`
+                        : "Create Verified Photo"}
+                  </span>
                 </button>
               </div>
             </div>

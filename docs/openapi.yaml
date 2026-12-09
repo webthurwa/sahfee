@@ -264,4 +264,175 @@ paths:
                   description: Optional seller handle to flag stolen-photo impersonators
       responses:
         "200":
-          description: Traffic-light verdict (authentic | in_transit | stolen_or_reused | reported_stolen | unverified)
+          description: Traffic-light verdict (authentic | in_transit | stolen_or_reused | reported_stolen | disputed | unverified)
+  /api/v1/proofs/batch:
+    post:
+      summary: Verify 1..8 gallery photos gated by 1 mandatory Live Anchor Shot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [anchor, galleryPhotos]
+      responses:
+        "201":
+          description: Master Live Anchor proof + linked live_anchored gallery proofs and clean self-verifying JPEGs
+  /api/v1/proofs/erase:
+    post:
+      summary: Cascading authenticated erasure of owned proofs, hosted images, pHash chunks, claims, challenges, agents, and E2EE vault
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items:
+                  type: array
+                vaultId:
+                  type: string
+                vaultAuthToken:
+                  type: string
+      responses:
+        "200":
+          description: Structured erasure summary (transferred buyer proofs are never deleted)
+  /api/v1/proofs/{id}/challenge:
+    post:
+      summary: Start a 3-minute Live Challenge (dispute or 24h owner counter_dispute)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: LiveChallenge nonce and angle prompt
+  /api/v1/proofs/{id}/challenge/{challengeId}/submit:
+    post:
+      summary: Submit live physical counter-proof to dispute a proof (and start 24h counter-challenge window)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: challengeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Target proof flipped to disputed and challenger proof issued
+  /api/v1/proofs/{id}/challenge/{challengeId}/counter:
+    post:
+      summary: Original owner submits live custody counter-proof within 24h to clear dispute
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: challengeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dispute cleared and proof restored to verified
+  /api/v1/proofs/{id}/agents:
+    post:
+      summary: Authorize a broker/agent under a Master Proof (default 14 days, max 60 days)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: AuthorizedAgent entry and scoped Agent Portal link
+  /api/v1/proofs/{id}/agents/{agentId}:
+    delete:
+      summary: Revoke an authorized agent and close all agent-uploaded child proofs
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: agentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Agent revoked
+  /api/v1/agents/{token}:
+    get:
+      summary: Inspect Authorized Agent Portal context and Master Proof photos
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Active/closed agent portal payload
+  /api/v1/agents/{token}/photos:
+    post:
+      summary: Attach an authorized agent's own live photo linked to the Master Proof
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Agent-linked child proof created
+  /api/v1/vaults/challenge:
+    post:
+      summary: Issue WebAuthn Passkey challenge and PRF salt
+      responses:
+        "200":
+          description: Challenge and PRF salt
+  /api/v1/vaults/{vaultId}:
+    get:
+      summary: Fetch opaque client-encrypted AES-256-GCM passport vault blob
+      parameters:
+        - name: vaultId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Encrypted vault record
+    put:
+      summary: Upsert opaque client-encrypted vault blob (authorized by x-sahfee-vault-token)
+      parameters:
+        - name: vaultId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Vault saved
+    delete:
+      summary: Delete encrypted vault blob
+      parameters:
+        - name: vaultId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Vault deleted

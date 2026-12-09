@@ -146,7 +146,10 @@ function VerifyPageContent() {
   };
 
   const isWarningVerdict =
-    result?.verdict === "reported_stolen" || result?.verdict === "stolen_or_reused";
+    result?.verdict === "reported_stolen" ||
+    result?.verdict === "stolen_or_reused" ||
+    result?.verdict === "disputed" ||
+    result?.verdict === "in_transit";
 
   return (
     <div className="min-h-screen bg-[#050508] text-zinc-100 flex flex-col selection:bg-emerald-500 selection:text-black">
@@ -322,7 +325,17 @@ function VerifyPageContent() {
                 </div>
               )}
 
-              {/* Interactive Side-by-Side Comparison */}
+              {/* Authorized Agent Broker Transparency Banner */}
+              {result.match.authorizedAgentMatch && (
+                <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/25 px-4 py-3 text-xs text-emerald-200">
+                  <strong>Broker Transparency:</strong> Listed by authorized agent{" "}
+                  <strong>{result.match.authorizedAgentMatch.agentLabel}</strong> on behalf of
+                  verified owner <strong>{result.match.authorizedAgentMatch.ownerLabel}</strong>.
+                </div>
+              )}
+
+              {/* Interactive Side-by-Side Comparison (or Private Hash-Only Notice) */}
+              {result.match.proof.imageUrl ? (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs px-1">
                   <span className="font-semibold text-zinc-200 flex items-center gap-1.5">
@@ -383,6 +396,13 @@ function VerifyPageContent() {
                   )}
                 </div>
               </div>
+              ) : (
+                <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 text-xs text-zinc-300">
+                  <strong>Private Hash-Only Proof:</strong> Verified via cryptographic fingerprint (
+                  {result.match.similarityPercent}% match) without storing the raw image on Sahfee
+                  servers.
+                </div>
+              )}
 
               <div className="flex items-center justify-between text-xs text-zinc-400 px-1">
                 <span>

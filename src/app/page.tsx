@@ -112,7 +112,11 @@ export default function Home() {
         </div>
       </header>
 
-      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        onDataErased={() => setPassports([])}
+      />
 
       {!isOnline && (
         <div className="max-w-2xl mx-auto px-4 pt-3 w-full">

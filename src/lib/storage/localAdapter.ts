@@ -9,7 +9,13 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { ProofRecord, TransferClaim } from "../proof/types";
+import {
+  AgentInvite,
+  EncryptedVaultRecord,
+  LiveChallenge,
+  ProofRecord,
+  TransferClaim,
+} from "../proof/types";
 import { comparePHashes } from "../phash/perceptualHash";
 import { PHashCandidateMatch, ProofStorageAdapter, StoredImageAsset } from "./types";
 
@@ -17,6 +23,9 @@ interface PersistedStoreFile {
   version: 1;
   proofs: Record<string, ProofRecord>;
   claims: Record<string, TransferClaim>;
+  vaults?: Record<string, EncryptedVaultRecord>;
+  challenges?: Record<string, LiveChallenge>;
+  agentInvites?: Record<string, AgentInvite>;
 }
 
 interface LocalMemoryState {
@@ -24,6 +33,9 @@ interface LocalMemoryState {
   dataDir: string;
   proofs: Map<string, ProofRecord>;
   claims: Map<string, TransferClaim>;
+  vaults: Map<string, EncryptedVaultRecord>;
+  challenges: Map<string, LiveChallenge>;
+  agentInvites: Map<string, AgentInvite>;
   chunkIndexes: Map<number, Map<string, Set<string>>>;
 }
 
@@ -101,6 +113,9 @@ function getState(): LocalMemoryState {
     dataDir,
     proofs: new Map(),
     claims: new Map(),
+    vaults: new Map(),
+    challenges: new Map(),
+    agentInvites: new Map(),
     chunkIndexes: createEmptyChunkIndexes(),
   };
 
@@ -114,6 +129,15 @@ function getState(): LocalMemoryState {
       }
       for (const claim of Object.values(parsed.claims || {})) {
         state.claims.set(claim.token, claim);
+      }
+      for (const vault of Object.values(parsed.vaults || {})) {
+        state.vaults.set(vault.vaultId, vault);
+      }
+      for (const challenge of Object.values(parsed.challenges || {})) {
+        state.challenges.set(challenge.challengeId, challenge);
+      }
+      for (const invite of Object.values(parsed.agentInvites || {})) {
+        state.agentInvites.set(invite.token, invite);
       }
     }
   } catch (err) {
@@ -133,6 +157,9 @@ function persistState(state: LocalMemoryState): void {
       version: 1,
       proofs: Object.fromEntries(state.proofs.entries()),
       claims: Object.fromEntries(state.claims.entries()),
+      vaults: Object.fromEntries(state.vaults.entries()),
+      challenges: Object.fromEntries(state.challenges.entries()),
+      agentInvites: Object.fromEntries(state.agentInvites.entries()),
     };
     fs.writeFileSync(tempPath, JSON.stringify(payload, null, 2), "utf-8");
     fs.renameSync(tempPath, storePath);
@@ -296,5 +323,120 @@ export class LocalProofStorageAdapter implements ProofStorageAdapter {
     const state = getState();
     state.claims.delete(token);
     persistState(state);
+  }
+
+  async deleteClaimsByProofId(proofId: string): Promise<number> {
+    const state = getState();
+    let removed = 0;
+    for (const [token, claim] of state.claims.entries()) {
+      if (claim.proofId === proofId) {
+        state.claims.delete(token);
+        removed++;
+      }
+    }
+    if (removed > 0) persistState(state);
+    return removed;
+  }
+
+  async findChildProofs(masterProofId: string): Promise<ProofRecord[]> {
+    const state = getState();
+    const out: ProofRecord[] = [];
+    for (const record of state.proofs.values()) {
+      if (record.anchorProofId === masterProofId || record.parentProofId === masterProofId) {
+        out.push(record);
+      }
+    }
+    return out;
+  }
+
+  async saveVault(vault: EncryptedVaultRecord): Promise<void> {
+    const state = getState();
+    state.vaults.set(vault.vaultId, vault);
+    persistState(state);
+  }
+
+  async getVault(vaultId: string): Promise<EncryptedVaultRecord | null> {
+    const state = getState();
+    return state.vaults.get(vaultId) || null;
+  }
+
+  async deleteVault(vaultId: string): Promise<boolean> {
+    const state = getState();
+    const existed = state.vaults.delete(vaultId);
+    if (existed) persistState(state);
+    return existed;
+  }
+
+  async saveChallenge(challenge: LiveChallenge): Promise<void> {
+    const state = getState();
+    state.challenges.set(challenge.challengeId, challenge);
+    persistState(state);
+  }
+
+  async getChallenge(challengeId: string): Promise<LiveChallenge | null> {
+    const state = getState();
+    return state.challenges.get(challengeId) || null;
+  }
+
+  async deleteChallenge(challengeId: string): Promise<void> {
+    const state = getState();
+    state.challenges.delete(challengeId);
+    persistState(state);
+  }
+
+  async deleteChallengesByProofId(proofId: string): Promise<number> {
+    const state = getState();
+    let removed = 0;
+    for (const [id, ch] of state.challenges.entries()) {
+      if (ch.targetProofId === proofId) {
+        state.challenges.delete(id);
+        removed++;
+      }
+    }
+    if (removed > 0) persistState(state);
+    return removed;
+  }
+
+  async saveAgentInvite(invite: AgentInvite): Promise<void> {
+    const state = getState();
+    state.agentInvites.set(invite.token, invite);
+    persistState(state);
+  }
+
+  async getAgentInvite(token: string): Promise<AgentInvite | null> {
+    const state = getState();
+    return state.agentInvites.get(token) || null;
+  }
+
+  async deleteAgentInvite(token: string): Promise<void> {
+    const state = getState();
+    state.agentInvites.delete(token);
+    persistState(state);
+  }
+
+  async deleteAgentInvitesByProofId(proofId: string): Promise<number> {
+    const state = getState();
+    let removed = 0;
+    for (const [token, inv] of state.agentInvites.entries()) {
+      if (inv.proofId === proofId) {
+        state.agentInvites.delete(token);
+        removed++;
+      }
+    }
+    if (removed > 0) persistState(state);
+    return removed;
+  }
+
+  async deleteAgentInvitesByAgentId(proofId: string, agentId: string): Promise<number> {
+    const state = getState();
+    let removed = 0;
+    for (const [token, inv] of state.agentInvites.entries()) {
+      if (inv.proofId === proofId && inv.agentId === agentId) {
+        state.agentInvites.delete(token);
+        removed++;
+      }
+    }
+    if (removed > 0) persistState(state);
+    return removed;
   }
 }

@@ -22,7 +22,13 @@ import { App, cert, getApps, initializeApp } from "firebase-admin/app";
 import { Firestore, getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { comparePHashes } from "../phash/perceptualHash";
-import { ProofRecord, TransferClaim } from "../proof/types";
+import {
+  AgentInvite,
+  EncryptedVaultRecord,
+  LiveChallenge,
+  ProofRecord,
+  TransferClaim,
+} from "../proof/types";
 import { PHashCandidateMatch, ProofStorageAdapter, StoredImageAsset } from "./types";
 
 const MAX_FIRESTORE_FALLBACK_IMAGE_BYTES = 700 * 1024;
@@ -213,6 +219,21 @@ export class FirebaseProofStorageAdapter implements ProofStorageAdapter {
     return db.collection(`${getCollectionPrefix()}_proof_images`);
   }
 
+  private get vaultsCollection() {
+    const { db } = getFirebaseState();
+    return db.collection(`${getCollectionPrefix()}_vaults`);
+  }
+
+  private get challengesCollection() {
+    const { db } = getFirebaseState();
+    return db.collection(`${getCollectionPrefix()}_challenges`);
+  }
+
+  private get agentInvitesCollection() {
+    const { db } = getFirebaseState();
+    return db.collection(`${getCollectionPrefix()}_agent_invites`);
+  }
+
   private getStorageBucket() {
     const { app, bucketName } = getFirebaseState();
     if (!bucketName) return null;
@@ -231,7 +252,7 @@ export class FirebaseProofStorageAdapter implements ProofStorageAdapter {
           contentType: mimeType,
           resumable: false,
           metadata: {
-            cacheControl: "public, max-age=31536000, immutable",
+            cacheControl: "public, max-age=300, must-revalidate",
           },
         });
         return `/api/v1/proofs/${safeId}/image`;
@@ -455,5 +476,95 @@ export class FirebaseProofStorageAdapter implements ProofStorageAdapter {
 
   async deleteClaim(token: string): Promise<void> {
     await this.claimsCollection.doc(token).delete();
+  }
+
+  async deleteClaimsByProofId(proofId: string): Promise<number> {
+    const snap = await this.claimsCollection.where("proofId", "==", proofId).get();
+    if (snap.empty) return 0;
+    await Promise.all(snap.docs.map((doc) => doc.ref.delete()));
+    return snap.size;
+  }
+
+  async findChildProofs(masterProofId: string): Promise<ProofRecord[]> {
+    const [byAnchor, byParent] = await Promise.all([
+      this.proofsCollection.where("anchorProofId", "==", masterProofId).get(),
+      this.proofsCollection.where("parentProofId", "==", masterProofId).get(),
+    ]);
+    const map = new Map<string, ProofRecord>();
+    for (const doc of [...byAnchor.docs, ...byParent.docs]) {
+      const rec = toProofRecord(doc.data() as StoredProofDocument);
+      map.set(rec.proofId, rec);
+    }
+    return Array.from(map.values());
+  }
+
+  async saveVault(vault: EncryptedVaultRecord): Promise<void> {
+    await this.vaultsCollection.doc(vault.vaultId).set(stripUndefined(vault));
+  }
+
+  async getVault(vaultId: string): Promise<EncryptedVaultRecord | null> {
+    const snap = await this.vaultsCollection.doc(vaultId).get();
+    if (!snap.exists) return null;
+    return (snap.data() as EncryptedVaultRecord) || null;
+  }
+
+  async deleteVault(vaultId: string): Promise<boolean> {
+    const ref = this.vaultsCollection.doc(vaultId);
+    const snap = await ref.get();
+    if (!snap.exists) return false;
+    await ref.delete();
+    return true;
+  }
+
+  async saveChallenge(challenge: LiveChallenge): Promise<void> {
+    await this.challengesCollection.doc(challenge.challengeId).set(stripUndefined(challenge));
+  }
+
+  async getChallenge(challengeId: string): Promise<LiveChallenge | null> {
+    const snap = await this.challengesCollection.doc(challengeId).get();
+    if (!snap.exists) return null;
+    return (snap.data() as LiveChallenge) || null;
+  }
+
+  async deleteChallenge(challengeId: string): Promise<void> {
+    await this.challengesCollection.doc(challengeId).delete();
+  }
+
+  async deleteChallengesByProofId(proofId: string): Promise<number> {
+    const snap = await this.challengesCollection.where("targetProofId", "==", proofId).get();
+    if (snap.empty) return 0;
+    await Promise.all(snap.docs.map((doc) => doc.ref.delete()));
+    return snap.size;
+  }
+
+  async saveAgentInvite(invite: AgentInvite): Promise<void> {
+    await this.agentInvitesCollection.doc(invite.token).set(stripUndefined(invite));
+  }
+
+  async getAgentInvite(token: string): Promise<AgentInvite | null> {
+    const snap = await this.agentInvitesCollection.doc(token).get();
+    if (!snap.exists) return null;
+    return (snap.data() as AgentInvite) || null;
+  }
+
+  async deleteAgentInvite(token: string): Promise<void> {
+    await this.agentInvitesCollection.doc(token).delete();
+  }
+
+  async deleteAgentInvitesByProofId(proofId: string): Promise<number> {
+    const snap = await this.agentInvitesCollection.where("proofId", "==", proofId).get();
+    if (snap.empty) return 0;
+    await Promise.all(snap.docs.map((doc) => doc.ref.delete()));
+    return snap.size;
+  }
+
+  async deleteAgentInvitesByAgentId(proofId: string, agentId: string): Promise<number> {
+    const snap = await this.agentInvitesCollection
+      .where("proofId", "==", proofId)
+      .where("agentId", "==", agentId)
+      .get();
+    if (snap.empty) return 0;
+    await Promise.all(snap.docs.map((doc) => doc.ref.delete()));
+    return snap.size;
   }
 }

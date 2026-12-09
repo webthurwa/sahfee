@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPublicProofById, reportProofStolen } from "@/lib/proof/service";
+import {
+  deleteProofCascade,
+  getProofBundleChildren,
+  getPublicProofById,
+  reportProofStolen,
+} from "@/lib/proof/service";
 import { verifySecretHash } from "@/lib/proof/signer";
 import { getProofStorage } from "@/lib/storage";
 
@@ -21,8 +26,10 @@ export async function GET(
     );
   }
 
+  const children = await getProofBundleChildren(id);
+
   return NextResponse.json(
-    { proof },
+    { proof, children },
     {
       status: 200,
       headers: {
@@ -88,8 +95,8 @@ export async function DELETE(
     if (!ownerSecret || !verifySecretHash(ownerSecret, existing.ownerSecretHash)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
     }
-    await storage.deleteProof(id);
-    return NextResponse.json({ deleted: true }, { status: 200 });
+    const counts = await deleteProofCascade(id);
+    return NextResponse.json({ deleted: true, ...counts }, { status: 200 });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to delete proof";
     return NextResponse.json({ error: message }, { status: 500 });

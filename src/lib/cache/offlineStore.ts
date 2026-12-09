@@ -196,3 +196,31 @@ export async function deleteCachedPassportLocally(passportId: string): Promise<b
   }
 }
 
+/**
+ * Permanently clears all locally cached passports from IndexedDB and LocalStorage.
+ */
+export async function clearAllCachedPassportsLocally(): Promise<void> {
+  if (typeof window === "undefined") return;
+
+  const db = await openOfflineDB();
+  if (db) {
+    try {
+      await new Promise<void>((resolve) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {
+      // ignore IndexedDB clear errors
+    }
+  }
+
+  try {
+    localStorage.removeItem("sahfee_offline_passports_cache");
+  } catch {
+    // ignore
+  }
+}
+
+

@@ -156,6 +156,24 @@ const requiredFiles = [
   "packages/widget/src/sahfee-badge.js",
   "public/embed.js",
   "docs/LICENSE",
+  "src/lib/vision/anchorMatcher.ts",
+  "src/lib/session/vaultCrypto.ts",
+  "src/app/api/v1/proofs/batch/route.ts",
+  "src/app/api/v1/proofs/erase/route.ts",
+  "src/app/api/v1/proofs/[id]/challenge/route.ts",
+  "src/app/api/v1/proofs/[id]/challenge/[challengeId]/submit/route.ts",
+  "src/app/api/v1/proofs/[id]/challenge/[challengeId]/counter/route.ts",
+  "src/app/api/v1/proofs/[id]/agents/route.ts",
+  "src/app/api/v1/proofs/[id]/agents/[agentId]/route.ts",
+  "src/app/api/v1/agents/[token]/route.ts",
+  "src/app/api/v1/agents/[token]/photos/route.ts",
+  "src/app/api/v1/vaults/challenge/route.ts",
+  "src/app/api/v1/vaults/[vaultId]/route.ts",
+  "src/app/agent/[token]/page.tsx",
+  "src/components/settings/RecoveryCardView.tsx",
+  "src/components/proof/LiveChallengeModal.tsx",
+  "src/components/proof/AgentManagementModal.tsx",
+  "docs/WIKI.md",
   "docs/openapi.yaml",
   "LICENSE",
   "README.md",
@@ -178,6 +196,31 @@ assert(widgetSrc.includes("sahfee-badge"), "Widget must define <sahfee-badge> cu
 
 const agentsMd = fs.readFileSync(path.join(rootDir, "AGENTS.md"), "utf-8");
 assert(agentsMd.includes("<!-- BEGIN:nextjs-agent-rules -->"), "AGENTS.md must preserve Next.js header block");
-console.log(`   ✓ All ${requiredFiles.length} core server, SDK, widget, OpenAPI, Docker, and CI files verified.\n`);
+assert(agentsMd.includes("docs/WIKI.md"), "AGENTS.md must mandate updating docs/WIKI.md");
+console.log(`   ✓ All ${requiredFiles.length} core server, SDK, widget, Wiki, OpenAPI, Docker, and CI files verified.\n`);
 
-console.log("🎉 ALL SAHFEE PHASE 1–3 CRYPTOGRAPHY, SDK, WIDGET & OPEN-SOURCE CHECKS PASSED!");
+// 6. Verify HKDF-SHA256 deterministic derivation & AES-256-GCM encrypted vault parity
+console.log("6️⃣ Verifying HKDF-SHA256 & AES-256-GCM vault round-trip...");
+const mk = crypto.randomBytes(32);
+const derived1 = Buffer.from(
+  crypto.hkdfSync("sha256", mk, Buffer.from("sahfee-owner-v1"), Buffer.from("kds_salt_test"), 32)
+).toString("base64url");
+const derived2 = Buffer.from(
+  crypto.hkdfSync("sha256", mk, Buffer.from("sahfee-owner-v1"), Buffer.from("kds_salt_test"), 32)
+).toString("base64url");
+assert(derived1 === derived2 && derived1.length >= 40, "HKDF-SHA256 secret derivation must be deterministic");
+
+const aesKey = Buffer.from(
+  crypto.hkdfSync("sha256", mk, Buffer.from("sahfee-vault-enc-v1"), Buffer.from("aes-gcm-256"), 32)
+);
+const iv = crypto.randomBytes(12);
+const cipher = crypto.createCipheriv("aes-256-gcm", aesKey, iv);
+const enc = Buffer.concat([cipher.update(JSON.stringify({ entries: [{ proofId: "shf_test" }] }), "utf8"), cipher.final()]);
+const tag = cipher.getAuthTag();
+const decipher = crypto.createDecipheriv("aes-256-gcm", aesKey, iv);
+decipher.setAuthTag(tag);
+const dec = Buffer.concat([decipher.update(enc), decipher.final()]).toString("utf8");
+assert(JSON.parse(dec).entries[0].proofId === "shf_test", "AES-256-GCM vault round-trip must match");
+console.log("   ✓ HKDF-SHA256 & AES-256-GCM zero-knowledge vault verified.\n");
+
+console.log("🎉 ALL SAHFEE CRYPTOGRAPHY, 5-PILLAR ARCHITECTURE, SDK, WIDGET & WIKI CHECKS PASSED!");

@@ -21,7 +21,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Every AI agent, engineer, or contributor modifying this repository must abide by these non-negotiable rules:
 
 1. **Next.js Header Preservation:** Never delete or alter the `<!-- BEGIN:nextjs-agent-rules -->` block at the top of this file.
-2. **Brand Name Consistency:** The application is called **Sahfee**. Do not refer to the app as "sahfee.tech"; `sahfee.tech` is strictly the web domain URL.
+2. **Living Wiki Synchronization (MANDATORY):** Always read [docs/WIKI.md](./docs/WIKI.md) before making architectural, cryptographic, API, or UX flow changes. Whenever you modify how Sahfee works, add/change an endpoint or proof state, or make a product trade-off decision, **update [docs/WIKI.md](./docs/WIKI.md) in the same task** explaining both **why** the design was chosen and **how** it works.
+3. **Cross-Platform Android Parity:** Sahfee has a companion native Android app in the sibling directory `../sahfee-android`. Whenever REST API v1 contracts, proof statuses, privacy modes, HKDF vault schemas, or verification flows change, keep `../sahfee-android` synchronized.
+4. **Brand Name Consistency:** The application is called **Sahfee**. Do not refer to the app as "sahfee.tech"; `sahfee.tech` is strictly the web domain URL.
 3. **Accessibility & Mobile Ergonomics:**
    - Touch targets must be at least $44 \times 44$px (`min-h-[44px] min-w-[44px]`).
    - Contrast ratio must meet WCAG AA ($\ge 4.5:1$ for normal text, $\ge 3:1$ for large text).
@@ -65,9 +67,13 @@ On peer-to-peer marketplaces:
 * **Decision:** Generate 64-bit DCT perceptual hashes (`pHash`) of live-captured photos at creation time.
 * **Why:** Platforms like Facebook Marketplace strip EXIF/COM metadata and scammers take screenshots. With perceptual hashing, buyers can paste (`⌘V`) or drop any listing screenshot into `sahfee.tech/verify` to match stripped/compressed images back to the original signed proof and detect stolen photos.
 
-#### E. Unified Single-Use Ownership Transfer & Open Marketplace Packaging
-* **Transfer:** Sellers generate a single-use expiring transfer token rendered as both a real scannable QR code (for in-person pickup) and a shareable one-time link (`/claim/[token]`).
+#### E. Unified Single-Use Ownership Transfer, Authorized Agents & Open Marketplace Packaging
+* **Transfer & Automatic Agent Kill-Switch:** Sellers generate a single-use expiring transfer token rendered as both a real scannable QR code (for in-person pickup) and a shareable one-time link (`/claim/[token]`). Completing a transfer automatically closes all linked **Authorized Agent** links and agent-uploaded child proofs so sold items cannot remain marketed by brokers.
+* **Gallery Multi-Select + 1 Live Anchor Shot (No Burst-Capture Lock-In):** Users can multi-select up to 8 gallery photos gated by 1 live anchor shot (`POST /api/v1/proofs/batch`) with visual consistency checks. Multi-shot burst capture is intentionally avoided to match natural phone camera usage.
+* **Zero-PII Recovery & Cascading Privacy Erasure:** Ownership secrets use client-side **HKDF-SHA256** backed by WebAuthn Passkey / Android Credential Manager E2EE vault sync (`/api/v1/vaults/[vaultId]`) plus a printable Recovery Card (`SHF1-...`). Privacy-focused users can enable **Hash-Only Mode** (zero raw image hosting) or invoke **Cascading Erasure** (`POST /api/v1/proofs/erase`).
+* **Automated Live Challenge Disputes:** Anyone physically holding an item can challenge a fraudulent proof via a 3-minute Live Challenge, immediately flipping it to `disputed` (with a 24-hour owner counter-challenge window before automatic `revoked_by_challenge`).
 * **Dual-Layer Open-Source Licensing:** Embeddable marketplace packages (`packages/sdk/`, `packages/widget/`, `public/embed.js`, `docs/`) are **MIT-licensed** so any marketplace can integrate `<sahfee-badge>` and offline verification freely; the Sahfee server application is **AGPL-3.0-only**.
+* **Full Technical Reference:** See [docs/WIKI.md](./docs/WIKI.md) for the complete architecture, rationale, API surface, and Android parity guide.
 
 ---
 

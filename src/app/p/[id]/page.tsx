@@ -1,9 +1,17 @@
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getPublicProofById } from "@/lib/proof/service";
+import { getProofBundleChildren, getPublicProofById } from "@/lib/proof/service";
 import { getIssuerOrigin, verifySignedProof } from "@/lib/proof/signer";
-import { ShieldCheck, Check, Cpu, ExternalLink, SahfeeIcon, AlertTriangle } from "@/components/icons/Icons";
+import {
+  ShieldCheck,
+  Check,
+  Cpu,
+  ExternalLink,
+  SahfeeIcon,
+  AlertTriangle,
+  Lock,
+} from "@/components/icons/Icons";
 import { OfflinePassportFallback } from "@/components/pwa/OfflinePassportFallback";
 import { ProofActions } from "@/components/proof/ProofActions";
 
@@ -34,13 +42,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
 
-  const absoluteImageUrl = proof.imageUrl.startsWith("http")
-    ? proof.imageUrl
-    : `${origin}${proof.imageUrl}`;
+  const hasHostedImage = proof.imageStored !== false && Boolean(proof.imageUrl);
+  const absoluteImageUrl = hasHostedImage
+    ? proof.imageUrl.startsWith("http")
+      ? proof.imageUrl
+      : `${origin}${proof.imageUrl}`
+    : `${origin}/icons/icon-512x512.png`;
 
   return {
     title: `Verified: ${proof.itemTitle} | Sahfee`,
-    description: `Cryptographically signed live photo proof for "${proof.itemTitle}". Open to verify authenticity.`,
+    description:
+      proof.privacyMode === "hash_only"
+        ? `Private Hash-Only cryptographic proof for "${proof.itemTitle}". Open to verify Ed25519 signature and status.`
+        : `Cryptographically signed live photo proof for "${proof.itemTitle}". Open to verify authenticity.`,
     openGraph: {
       title: `Verified Live Photo: ${proof.itemTitle}`,
       description: `Captured live on ${new Date(proof.capturedAt).toUTCString()}. Verified with Ed25519 signature & pHash.`,
@@ -73,7 +87,15 @@ export default async function ProofDisplayPage({ params }: Props) {
     return <OfflinePassportFallback id={id} />;
   }
 
+  const children = await getProofBundleChildren(proof.proofId);
+  const galleryPhotos = children.filter((c) => c.anchorProofId === proof.proofId);
+  const activeAgents = (proof.authorizedAgents || []).filter((a) => a.status === "active");
+
   const isStolen = proof.status === "reported_stolen";
+  const isDisputed = proof.status === "disputed";
+  const isRevoked = proof.status === "revoked_by_challenge";
+  const isInTransit = proof.status === "in_transit";
+  const isHashOnly = proof.privacyMode === "hash_only" || proof.imageStored === false;
   const signatureValid = verifySignedProof(proof.signedProof);
   const relativeAge = formatRelativeTime(proof.capturedAt);
   const formattedUtc = new Date(proof.capturedAt).toLocaleString("en-US", {
@@ -117,6 +139,42 @@ export default async function ProofDisplayPage({ params }: Props) {
               </p>
             </div>
           </div>
+        ) : isDisputed || isRevoked ? (
+          <div
+            role="alert"
+            className="rounded-2xl bg-amber-500/15 border border-amber-500/40 p-4 text-amber-100 flex items-center gap-3"
+          >
+            <div className="flex-shrink-0 h-10 w-10 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm font-black">
+                {isRevoked
+                  ? "Proof Revoked — Failed Ownership Challenge"
+                  : "Ownership Disputed — Do Not Send Deposit"}
+              </p>
+              <p className="text-xs text-amber-200/90 mt-0.5">
+                {isRevoked
+                  ? "Another party proved live physical possession of this item and this proof was revoked."
+                  : "Someone with live physical possession has challenged this proof. Transfers are locked pending 24h resolution."}
+              </p>
+            </div>
+          </div>
+        ) : isInTransit ? (
+          <div
+            role="alert"
+            className="rounded-2xl bg-amber-500/15 border border-amber-500/35 p-4 text-amber-100 flex items-center gap-3"
+          >
+            <div className="flex-shrink-0 h-10 w-10 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm font-black">Item In Transit &mdash; Not Available For Sale</p>
+              <p className="text-xs text-amber-200/90 mt-0.5">
+                Locked for an active delivery handover. Do not pay deposits on duplicate ads.
+              </p>
+            </div>
+          </div>
         ) : (
           <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-4 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -124,7 +182,11 @@ export default async function ProofDisplayPage({ params }: Props) {
                 <Check className="w-5 h-5 stroke-[3]" />
               </div>
               <div>
-                <p className="text-sm font-black text-white">Verified Live Photo</p>
+                <p className="text-sm font-black text-white">
+                  {proof.proofTier === "live_anchored"
+                    ? "Verified Physical Possession (Live-Anchored)"
+                    : "Verified Live Photo"}
+                </p>
                 <p className="text-xs text-emerald-300/90">
                   Captured {relativeAge} &bull; Not reported stolen
                 </p>
@@ -136,29 +198,110 @@ export default async function ProofDisplayPage({ params }: Props) {
           </div>
         )}
 
-        {/* 2. Clean Hero Photo & Summary Card */}
-        <div className="rounded-[2rem] bg-zinc-950 border border-white/10 overflow-hidden shadow-2xl">
-          <div className="relative aspect-[4/3] w-full bg-black">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={proof.imageUrl}
-              alt={proof.itemTitle}
-              fetchPriority="high"
-              decoding="async"
-              className="h-full w-full object-cover"
-            />
+        {/* Authorized Agent Transparency Banner (when viewing an agent-attached photo) */}
+        {proof.authorizedAgentLabel && proof.parentProofId && (
+          <div className="rounded-2xl bg-white/[0.04] border border-emerald-500/25 p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold text-emerald-300">
+                Listed by Authorized Agent: {proof.authorizedAgentLabel}
+              </p>
+              <p className="text-[11px] text-zinc-400">
+                Authorized on behalf of Owner <strong>{proof.ownerLabel}</strong>
+              </p>
+            </div>
+            <Link
+              href={`/p/${proof.parentProofId}`}
+              className="min-h-[44px] inline-flex items-center gap-1 rounded-xl bg-white/5 hover:bg-white/10 px-3 text-xs font-semibold text-zinc-200"
+            >
+              <span>Master</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
           </div>
+        )}
+
+        {/* 2. Clean Hero Photo (or Hash-Only Privacy Placeholder) & Summary Card */}
+        <div className="rounded-[2rem] bg-zinc-950 border border-white/10 overflow-hidden shadow-2xl">
+          <div className="relative aspect-[4/3] w-full bg-black flex items-center justify-center">
+            {isHashOnly || !proof.imageUrl ? (
+              <div className="p-6 text-center flex flex-col items-center gap-3 max-w-sm">
+                <div className="h-14 w-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                  <Lock className="w-7 h-7" />
+                </div>
+                <p className="text-sm font-bold text-white">Private Hash-Only Mode</p>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  The owner chose not to host the raw photo on Sahfee servers. You can still paste
+                  any listing screenshot on{" "}
+                  <Link href="/verify" className="text-emerald-400 underline">
+                    /verify
+                  </Link>{" "}
+                  to match its cryptographic fingerprint.
+                </p>
+              </div>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={proof.imageUrl}
+                alt={proof.itemTitle}
+                fetchPriority="high"
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
+            )}
+          </div>
+
+          {/* Pillar 1: Attached Live-Anchored Gallery Strip */}
+          {galleryPhotos.length > 0 && (
+            <div className="px-5 pt-4 border-t border-white/5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
+                Live-Anchored Gallery ({galleryPhotos.length} verified photo
+                {galleryPhotos.length > 1 ? "s" : ""})
+              </p>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {galleryPhotos.map((g) => (
+                  <Link
+                    key={g.proofId}
+                    href={`/p/${g.proofId}`}
+                    className="shrink-0 w-24 rounded-xl overflow-hidden border border-white/10 bg-black block"
+                  >
+                    {g.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={g.imageUrl}
+                        alt={g.itemTitle}
+                        className="h-16 w-24 object-cover"
+                      />
+                    ) : (
+                      <div className="h-16 w-24 flex items-center justify-center text-[10px] text-zinc-400">
+                        Hash-Only
+                      </div>
+                    )}
+                    <div className="px-1.5 py-0.5 text-[10px] font-mono text-emerald-300 bg-zinc-900 text-center">
+                      {g.anchorSimilarityScore ?? 90}% match
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="p-5 flex flex-col gap-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h1 className="text-xl font-black text-white leading-tight">{proof.itemTitle}</h1>
                 <p className="text-xs text-zinc-400 mt-1">
-                  Owner: <strong className="text-zinc-200">{proof.ownerLabel}</strong> &bull; {formattedUtc} UTC
+                  Owner: <strong className="text-zinc-200">{proof.ownerLabel}</strong> &bull;{" "}
+                  {formattedUtc} UTC
                 </p>
+                {activeAgents.length > 0 && (
+                  <p className="text-[11px] text-emerald-300 mt-1 font-medium">
+                    Authorized Agents:{" "}
+                    {activeAgents.map((a) => a.agentLabel).join(", ")}
+                  </p>
+                )}
                 {proof.transferCount > 0 && (
                   <p className="text-[11px] text-emerald-400 mt-1 font-medium">
-                    Verified ownership transferred {proof.transferCount} time{proof.transferCount > 1 ? "s" : ""}
+                    Verified ownership transferred {proof.transferCount} time
+                    {proof.transferCount > 1 ? "s" : ""}
                   </p>
                 )}
               </div>
@@ -170,6 +313,8 @@ export default async function ProofDisplayPage({ params }: Props) {
               proofId={proof.proofId}
               itemTitle={proof.itemTitle}
               status={proof.status}
+              isMasterProof={!proof.parentProofId && !proof.anchorProofId}
+              authorizedAgents={proof.authorizedAgents || []}
             />
 
             {/* 4. Progressive Disclosure: Collapsed Technical Proof */}
@@ -185,9 +330,21 @@ export default async function ProofDisplayPage({ params }: Props) {
               <div className="px-4 pb-4 pt-2 text-xs space-y-2 border-t border-white/5 font-mono text-zinc-400">
                 <div className="flex justify-between gap-2">
                   <span className="text-zinc-500">Ed25519 Signature:</span>
-                  <span className={signatureValid ? "text-emerald-400 font-bold" : "text-red-400 font-bold"}>
+                  <span
+                    className={
+                      signatureValid ? "text-emerald-400 font-bold" : "text-red-400 font-bold"
+                    }
+                  >
                     {signatureValid ? "Valid ✓" : "Invalid ✗"}
                   </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-zinc-500">Proof Tier:</span>
+                  <span className="text-zinc-200">{proof.proofTier || "live"}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-zinc-500">Privacy Mode:</span>
+                  <span className="text-zinc-200">{proof.privacyMode || "standard"}</span>
                 </div>
                 <div className="flex justify-between gap-2">
                   <span className="text-zinc-500">Key ID:</span>

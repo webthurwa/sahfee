@@ -23,7 +23,7 @@ export interface ItemPassport {
   timestamp: string;
   imageDataUrl: string;
   pHashFingerprint: string;
-  status: "verified" | "transferred" | "reported_stolen";
+  status: "verified" | "transferred" | "reported_stolen" | "disputed" | "revoked_by_challenge";
   livenessAttestation?: {
     challengeType: string;
     confidenceScore: number;

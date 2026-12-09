@@ -23,7 +23,7 @@ export async function GET(
     headers: {
       "Content-Type": asset.mimeType,
       "Content-Length": asset.buffer.byteLength.toString(),
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": "public, max-age=300, must-revalidate",
       "Access-Control-Allow-Origin": "*",
     },
   });

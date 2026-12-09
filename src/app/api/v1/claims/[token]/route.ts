@@ -40,8 +40,17 @@ export async function POST(
     const body = await req.json().catch(() => ({}));
     const buyerLabel = typeof body?.buyerLabel === "string" ? body.buyerLabel : undefined;
     const deliveryPin = typeof body?.deliveryPin === "string" ? body.deliveryPin : undefined;
+    const newOwnerSecretHash =
+      typeof body?.newOwnerSecretHash === "string" ? body.newOwnerSecretHash : undefined;
+    const secretSalt = typeof body?.secretSalt === "string" ? body.secretSalt : undefined;
 
-    const result = await redeemTransferClaim({ token, buyerLabel, deliveryPin });
+    const result = await redeemTransferClaim({
+      token,
+      buyerLabel,
+      deliveryPin,
+      newOwnerSecretHash,
+      secretSalt,
+    });
     return NextResponse.json(result, { status: 200 });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to claim ownership";

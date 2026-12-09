@@ -30,7 +30,17 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { itemTitle, imageDataUrl, pHashHex, ownerLabel, liveness } = body;
+    const {
+      itemTitle,
+      imageDataUrl,
+      pHashHex,
+      ownerLabel,
+      liveness,
+      privacyMode,
+      ownerSecretHash,
+      secretSalt,
+      visualDescriptor,
+    } = body;
 
     if (!imageDataUrl || typeof imageDataUrl !== "string") {
       return NextResponse.json(
@@ -45,6 +55,13 @@ export async function POST(req: NextRequest) {
       pHashHex: typeof pHashHex === "string" ? pHashHex : undefined,
       ownerLabel: typeof ownerLabel === "string" ? ownerLabel : undefined,
       liveness: typeof liveness === "object" && liveness !== null ? liveness : undefined,
+      privacyMode: privacyMode === "hash_only" ? "hash_only" : "standard",
+      ownerSecretHash: typeof ownerSecretHash === "string" ? ownerSecretHash : undefined,
+      secretSalt: typeof secretSalt === "string" ? secretSalt : undefined,
+      visualDescriptor:
+        typeof visualDescriptor === "object" && visualDescriptor !== null
+          ? visualDescriptor
+          : undefined,
     });
 
     return NextResponse.json(result, { status: 201 });

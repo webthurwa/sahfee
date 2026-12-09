@@ -160,9 +160,33 @@
           return;
         }
 
+        if (proof.status === "disputed" || proof.status === "revoked_by_challenge") {
+          this.render({
+            tone: "danger",
+            label: proof.status === "revoked_by_challenge" ? "Proof Revoked" : "Ownership Disputed",
+            meta: "Do not send deposit",
+            href: proofUrl,
+          });
+          return;
+        }
+
+        if (proof.status === "in_transit") {
+          this.render({
+            tone: "neutral",
+            label: "In Transit",
+            meta: "Not for sale",
+            href: proofUrl,
+          });
+          return;
+        }
+
         this.render({
           tone: "success",
-          label: "Verified Live Photo",
+          label: proof.authorizedAgentLabel
+            ? `Authorized Agent (${proof.authorizedAgentLabel})`
+            : proof.proofTier === "live_anchored"
+            ? "Verified Possession"
+            : "Verified Live Photo",
           meta: formatAge(proof.capturedAt),
           href: proofUrl,
         });

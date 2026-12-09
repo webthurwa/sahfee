@@ -2,10 +2,16 @@
  * Pluggable Storage Adapter Interface for Sahfee
  *
  * Allows anyone self-hosting Sahfee to start with zero configuration (local disk adapter)
- * and swap in PostgreSQL, SQLite, or S3/R2 in production without touching core logic.
+ * and swap in Firebase/Firestore, PostgreSQL, SQLite, or S3/R2 in production without touching core logic.
  */
 
-import { ProofRecord, TransferClaim } from "../proof/types";
+import {
+  AgentInvite,
+  EncryptedVaultRecord,
+  LiveChallenge,
+  ProofRecord,
+  TransferClaim,
+} from "../proof/types";
 import { PHashMatchResult } from "../phash/perceptualHash";
 
 export interface PHashCandidateMatch {
@@ -32,8 +38,28 @@ export interface ProofStorageAdapter {
 
   findByPHash(pHashBinary: string, maxHammingDistance?: number): Promise<PHashCandidateMatch[]>;
   searchByText(query: string): Promise<ProofRecord[]>;
+  findChildProofs(masterProofId: string): Promise<ProofRecord[]>;
 
   saveClaim(claim: TransferClaim): Promise<void>;
   getClaim(token: string): Promise<TransferClaim | null>;
   deleteClaim(token: string): Promise<void>;
+  deleteClaimsByProofId(proofId: string): Promise<number>;
+
+  // Pillar 3: Zero-Knowledge Encrypted Passkey / Recovery Vaults
+  saveVault(vault: EncryptedVaultRecord): Promise<void>;
+  getVault(vaultId: string): Promise<EncryptedVaultRecord | null>;
+  deleteVault(vaultId: string): Promise<boolean>;
+
+  // Pillar 4: Automated Live Challenge Disputes
+  saveChallenge(challenge: LiveChallenge): Promise<void>;
+  getChallenge(challengeId: string): Promise<LiveChallenge | null>;
+  deleteChallenge(challengeId: string): Promise<void>;
+  deleteChallengesByProofId(proofId: string): Promise<number>;
+
+  // Pillar 5: Authorized Agent Delegation Invites
+  saveAgentInvite(invite: AgentInvite): Promise<void>;
+  getAgentInvite(token: string): Promise<AgentInvite | null>;
+  deleteAgentInvite(token: string): Promise<void>;
+  deleteAgentInvitesByProofId(proofId: string): Promise<number>;
+  deleteAgentInvitesByAgentId(proofId: string, agentId: string): Promise<number>;
 }
