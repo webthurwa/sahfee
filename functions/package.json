@@ -3,7 +3,7 @@
   "description": "Firebase Cloud Functions v2 triggers for Sahfee (cascading Storage & Firestore cleanup on proof deletion).",
   "private": true,
   "engines": {
-    "node": "20"
+    "node": "24"
   },
   "main": "lib/index.js",
   "scripts": {
