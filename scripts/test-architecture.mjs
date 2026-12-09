@@ -37,7 +37,6 @@ console.log("🚀 Starting Sahfee Verification Suite...\n");
 console.log("1️⃣ Verifying legacy Web3/NFT & dead UI cleanup...");
 const removedPaths = [
   ".firebaserc",
-  "firebase.json",
   "firestore.rules",
   "contracts",
   "src/lib/contracts",
@@ -175,6 +174,9 @@ const requiredFiles = [
   "src/components/proof/AgentManagementModal.tsx",
   "docs/WIKI.md",
   "docs/openapi.yaml",
+  "firebase.json",
+  "functions/package.json",
+  "functions/src/index.ts",
   "LICENSE",
   "README.md",
   "CONTRIBUTING.md",

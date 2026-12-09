@@ -43,3 +43,9 @@ next-env.d.ts
 
 # Vercel
 .vercel
+
+# Firebase Cloud Functions build output & debug logs
+functions/lib/
+functions/node_modules/
+firebase-debug.log
+firebase-debug.*.log

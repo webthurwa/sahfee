@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Separate Firebase Cloud Functions workspace
+    "functions/**",
   ]),
 ]);
 

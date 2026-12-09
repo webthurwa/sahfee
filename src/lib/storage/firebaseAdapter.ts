@@ -330,10 +330,16 @@ export class FirebaseProofStorageAdapter implements ProofStorageAdapter {
     if (bucket) {
       await Promise.all(
         [".jpg", ".png", ".webp"].map(async (ext) => {
+          const objectPath = `sahfee-images/${safeId}${ext}`;
           try {
-            await bucket.file(`sahfee-images/${safeId}${ext}`).delete({ ignoreNotFound: true });
-          } catch {
-            // Ignore bucket errors when cleaning up
+            await bucket.file(objectPath).delete({ ignoreNotFound: true });
+          } catch (err) {
+            if (!isNotFoundError(err)) {
+              console.error(
+                `[sahfee:firebase] Failed to delete Cloud Storage object ${objectPath}:`,
+                err instanceof Error ? err.message : err
+              );
+            }
           }
         })
       );
@@ -341,8 +347,13 @@ export class FirebaseProofStorageAdapter implements ProofStorageAdapter {
 
     try {
       await this.fallbackImagesCollection.doc(safeId).delete();
-    } catch {
-      // Ignore if fallback image does not exist
+    } catch (err) {
+      if (!isNotFoundError(err)) {
+        console.error(
+          `[sahfee:firebase] Failed to delete fallback image doc ${safeId}:`,
+          err instanceof Error ? err.message : err
+        );
+      }
     }
   }
 
@@ -375,8 +386,11 @@ export class FirebaseProofStorageAdapter implements ProofStorageAdapter {
     const ref = this.proofsCollection.doc(proofId);
     const snap = await ref.get();
     if (!snap.exists) return false;
-    await ref.delete();
+    // Clean up hosted image bytes before removing the Firestore record so transient
+    // crashes do not silently orphan binaries (the onDocumentDeleted Cloud Function
+    // also acts as an idempotent backup safety net).
     await this.deleteImage(proofId);
+    await ref.delete();
     return true;
   }
 

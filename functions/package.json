@@ -1,0 +1,21 @@
+{
+  "name": "sahfee-functions",
+  "description": "Firebase Cloud Functions v2 triggers for Sahfee (cascading Storage & Firestore cleanup on proof deletion).",
+  "private": true,
+  "engines": {
+    "node": "20"
+  },
+  "main": "lib/index.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.10.0",
+    "firebase-functions": "^6.3.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.7.0"
+  }
+}

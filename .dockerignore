@@ -7,3 +7,4 @@ node_modules
 certificates
 *.log
 .DS_Store
+functions

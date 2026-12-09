@@ -12,10 +12,24 @@ export async function GET(
 ) {
   const { id } = await params;
   const storage = getProofStorage();
+
+  // Verify the proof record still exists and hosts an image so deleted or
+  // hash-only proofs never serve orphaned binaries from Cloud Storage.
+  const proof = await storage.getProof(id);
+  if (!proof || proof.imageStored === false) {
+    return NextResponse.json(
+      { error: "Image not found" },
+      { status: 404, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
   const asset = await storage.getImage(id);
 
   if (!asset) {
-    return NextResponse.json({ error: "Image not found" }, { status: 404 });
+    return NextResponse.json(
+      { error: "Image not found" },
+      { status: 404, headers: { "Cache-Control": "no-store" } }
+    );
   }
 
   return new NextResponse(new Uint8Array(asset.buffer), {
