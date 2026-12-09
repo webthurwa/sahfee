@@ -7,20 +7,20 @@ export function HowItWorks() {
   const steps = [
     {
       num: "01",
-      title: "Snap a Clean Live Photo",
-      desc: "Sahfee signs the photo with Ed25519, embeds the proof invisibly inside the JPEG, and indexes its 64-bit perceptual fingerprint.",
+      title: "Verify With 1 Live Photo",
+      desc: "Confirm you physically have the item—Sahfee creates a tamper-proof fingerprint without ever storing your photos.",
       icon: <CameraIcon className="w-5 h-5 text-emerald-400" />,
     },
     {
       num: "02",
-      title: "Post Anywhere As Normal",
-      desc: "Upload your clean photo to Facebook Marketplace, Craigslist, or OfferUp and drop the short verification link in your listing.",
+      title: "Share Clean Photos Anywhere",
+      desc: "Post your watermark-free photos to WhatsApp, Facebook Marketplace, Jiji, or OfferUp with invisible protection built in.",
       icon: <ShieldCheck className="w-5 h-5 text-emerald-400" />,
     },
     {
       num: "03",
-      title: "3-Second Buyer Trust & Transfer",
-      desc: "Buyers verify screenshots instantly to catch stolen photos—and scan a single-use QR code at pickup to claim ownership.",
+      title: "Instant Buyer Check & Handover",
+      desc: "Buyers check any listing screenshot in seconds to catch stolen photos—and claim ownership with a 1-time QR or PIN at pickup.",
       icon: <QrCode className="w-5 h-5 text-emerald-400" />,
     },
   ];

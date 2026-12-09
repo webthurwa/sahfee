@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
       pHashHex: typeof pHashHex === "string" ? pHashHex : undefined,
       ownerLabel: typeof ownerLabel === "string" ? ownerLabel : undefined,
       liveness: typeof liveness === "object" && liveness !== null ? liveness : undefined,
-      privacyMode: privacyMode === "hash_only" ? "hash_only" : "standard",
+      privacyMode: privacyMode === "standard" ? "standard" : "hash_only",
       ownerSecretHash: typeof ownerSecretHash === "string" ? ownerSecretHash : undefined,
       secretSalt: typeof secretSalt === "string" ? secretSalt : undefined,
       visualDescriptor:

@@ -15,7 +15,6 @@ import {
 import {
   activatePasskeyBackup,
   clearAllOwnerSecrets,
-  getDefaultPrivacyMode,
   getLocalVaultStatus,
   getMasterKeyRecoveryDetails,
   getSellerLabel,
@@ -23,12 +22,10 @@ import {
   listAllOwnerSecrets,
   restoreFromPasskey,
   restoreFromRecoveryCode,
-  setDefaultPrivacyMode,
   setSellerLabel,
   syncLocalVaultNow,
 } from "@/lib/session/sellerSecrets";
 import { clearAllCachedPassportsLocally } from "@/lib/cache/offlineStore";
-import type { PrivacyMode } from "@/lib/proof/types";
 import { RecoveryCardView } from "./RecoveryCardView";
 
 interface SettingsModalProps {
@@ -39,7 +36,6 @@ interface SettingsModalProps {
 
 export function SettingsModal({ isOpen, onClose, onDataErased }: SettingsModalProps) {
   const [sellerName, setSellerName] = useState<string>(() => getSellerLabel());
-  const [privacyMode, setPrivacyMode] = useState<PrivacyMode>(() => getDefaultPrivacyMode());
   const [vaultStatus, setVaultStatus] = useState(() => getLocalVaultStatus());
   const [saved, setSaved] = useState<boolean>(false);
 
@@ -72,11 +68,6 @@ export function SettingsModal({ isOpen, onClose, onDataErased }: SettingsModalPr
     setSellerLabel(sellerName);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
-  };
-
-  const handleTogglePrivacyMode = (next: PrivacyMode) => {
-    setPrivacyMode(next);
-    setDefaultPrivacyMode(next);
   };
 
   const handleEnablePasskeyBackup = async () => {
@@ -385,45 +376,20 @@ export function SettingsModal({ isOpen, onClose, onDataErased }: SettingsModalPr
               </div>
             </form>
 
-            {/* 2. Opt-In Hash-Only Privacy Mode */}
-            <div className="rounded-2xl bg-white/[0.03] p-4 border border-white/5 space-y-2.5">
+            {/* 2. Private by Design Guarantee */}
+            <div className="rounded-2xl bg-white/[0.03] p-4 border border-white/5 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-white flex items-center gap-1.5">
                   <Lock className="w-4 h-4 text-emerald-400" />
-                  Default Photo Privacy Mode
+                  Private by Design
                 </span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-zinc-300">
-                  {privacyMode === "hash_only" ? "HASH-ONLY" : "STANDARD"}
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">
+                  ALWAYS ON
                 </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleTogglePrivacyMode("standard")}
-                  className={`min-h-[44px] rounded-xl px-3 text-xs font-bold border transition cursor-pointer ${
-                    privacyMode === "standard"
-                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                      : "bg-white/5 border-white/10 text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  Standard Preview
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleTogglePrivacyMode("hash_only")}
-                  className={`min-h-[44px] rounded-xl px-3 text-xs font-bold border transition cursor-pointer ${
-                    privacyMode === "hash_only"
-                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                      : "bg-white/5 border-white/10 text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  Hash-Only Private
-                </button>
               </div>
               <p className="text-[11px] text-zinc-400 leading-relaxed">
-                {privacyMode === "hash_only"
-                  ? "Sahfee never stores your raw photos—only irreversible search fingerprints and your Ed25519 signature."
-                  : "Hosts your clean verified photo for instant Facebook/WhatsApp link previews."}
+                Sahfee never stores your photos. Only irreversible verification fingerprints are
+                saved so buyers can confirm authenticity while your photos stay private.
               </p>
             </div>
 

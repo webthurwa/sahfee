@@ -201,7 +201,7 @@ export async function createVerifiedProof(input: CreateProofInput): Promise<Crea
   const proofId = generateShortProofId();
   const itemTitle = (input.itemTitle || "Verified Item").trim().slice(0, 120);
   const ownerLabel = (input.ownerLabel || "Verified Seller").trim().slice(0, 80);
-  const privacyMode: PrivacyMode = input.privacyMode === "hash_only" ? "hash_only" : "standard";
+  const privacyMode: PrivacyMode = input.privacyMode === "standard" ? "standard" : "hash_only";
 
   // Compute perceptual hash (prefer client-computed canvas DCT pHash if valid 16-char hex)
   let pHashHex: string;

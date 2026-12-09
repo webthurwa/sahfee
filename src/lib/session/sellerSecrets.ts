@@ -206,10 +206,7 @@ export function setSellerLabel(label: string): void {
 }
 
 export function getDefaultPrivacyMode(): PrivacyMode {
-  if (typeof window === "undefined") return "standard";
-  return localStorage.getItem(PRIVACY_MODE_STORAGE_KEY) === "hash_only"
-    ? "hash_only"
-    : "standard";
+  return "hash_only";
 }
 
 export function setDefaultPrivacyMode(mode: PrivacyMode): void {

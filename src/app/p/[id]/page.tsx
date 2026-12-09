@@ -14,6 +14,7 @@ import {
 } from "@/components/icons/Icons";
 import { OfflinePassportFallback } from "@/components/pwa/OfflinePassportFallback";
 import { ProofActions } from "@/components/proof/ProofActions";
+import { ProofPhotoCheck } from "@/components/proof/ProofPhotoCheck";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -52,12 +53,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `Verified: ${proof.itemTitle} | Sahfee`,
     description:
-      proof.privacyMode === "hash_only"
-        ? `Private Hash-Only cryptographic proof for "${proof.itemTitle}". Open to verify Ed25519 signature and status.`
-        : `Cryptographically signed live photo proof for "${proof.itemTitle}". Open to verify authenticity.`,
+      proof.privacyMode === "hash_only" || proof.imageStored === false
+        ? `Private live verification record for "${proof.itemTitle}" by ${proof.ownerLabel}. Sahfee never stores listing photos—open to confirm a listing screenshot.`
+        : `Verified live photo record for "${proof.itemTitle}" by ${proof.ownerLabel}. Open to verify authenticity.`,
     openGraph: {
-      title: `Verified Live Photo: ${proof.itemTitle}`,
-      description: `Captured live on ${new Date(proof.capturedAt).toUTCString()}. Verified with Ed25519 signature & pHash.`,
+      title: `Verified by Sahfee: ${proof.itemTitle}`,
+      description: `Confirmed live on ${new Date(proof.capturedAt).toUTCString()}. Open to check listing authenticity.`,
       url: `${origin}/p/${id}`,
       siteName: "Sahfee",
       images: [
@@ -219,24 +220,20 @@ export default async function ProofDisplayPage({ params }: Props) {
           </div>
         )}
 
-        {/* 2. Clean Hero Photo (or Hash-Only Privacy Placeholder) & Summary Card */}
+        {/* 2. Clean Hero Photo (or Private Zero-Photo-Storage Verifier) & Summary Card */}
         <div className="rounded-[2rem] bg-zinc-950 border border-white/10 overflow-hidden shadow-2xl">
-          <div className="relative aspect-[4/3] w-full bg-black flex items-center justify-center">
+          <div className="relative min-h-[280px] w-full bg-black flex items-center justify-center">
             {isHashOnly || !proof.imageUrl ? (
-              <div className="p-6 text-center flex flex-col items-center gap-3 max-w-sm">
-                <div className="h-14 w-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                  <Lock className="w-7 h-7" />
-                </div>
-                <p className="text-sm font-bold text-white">Private Hash-Only Mode</p>
-                <p className="text-xs text-zinc-400 leading-relaxed">
-                  The owner chose not to host the raw photo on Sahfee servers. You can still paste
-                  any listing screenshot on{" "}
-                  <Link href="/verify" className="text-emerald-400 underline">
-                    /verify
-                  </Link>{" "}
-                  to match its cryptographic fingerprint.
-                </p>
-              </div>
+              <ProofPhotoCheck
+                proofId={proof.proofId}
+                relatedProofIds={[
+                  ...(proof.attachedProofIds || []),
+                  ...galleryPhotos.map((g) => g.proofId),
+                  ...(proof.anchorProofId ? [proof.anchorProofId] : []),
+                ]}
+                ownerLabel={proof.ownerLabel}
+                itemTitle={proof.itemTitle}
+              />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -244,20 +241,19 @@ export default async function ProofDisplayPage({ params }: Props) {
                 alt={proof.itemTitle}
                 fetchPriority="high"
                 decoding="async"
-                className="h-full w-full object-cover"
+                className="aspect-[4/3] w-full object-cover"
               />
             )}
           </div>
 
-          {/* Pillar 1: Attached Live-Anchored Gallery Strip */}
+          {/* Pillar 1: Attached Verified Gallery Strip */}
           {galleryPhotos.length > 0 && (
             <div className="px-5 pt-4 border-t border-white/5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-2">
-                Live-Anchored Gallery ({galleryPhotos.length} verified photo
-                {galleryPhotos.length > 1 ? "s" : ""})
+                Verified Listing Set ({galleryPhotos.length + 1} photos verified live)
               </p>
               <div className="flex gap-2 overflow-x-auto pb-1">
-                {galleryPhotos.map((g) => (
+                {galleryPhotos.map((g, idx) => (
                   <Link
                     key={g.proofId}
                     href={`/p/${g.proofId}`}
@@ -272,11 +268,11 @@ export default async function ProofDisplayPage({ params }: Props) {
                       />
                     ) : (
                       <div className="h-16 w-24 flex items-center justify-center text-[10px] text-zinc-400">
-                        Hash-Only
+                        Photo {idx + 2}
                       </div>
                     )}
                     <div className="px-1.5 py-0.5 text-[10px] font-mono text-emerald-300 bg-zinc-900 text-center">
-                      {g.anchorSimilarityScore ?? 90}% match
+                      Verified
                     </div>
                   </Link>
                 ))}

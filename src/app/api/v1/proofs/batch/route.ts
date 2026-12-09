@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     const result = await createLiveAnchoredBatch({
       itemTitle: typeof body?.itemTitle === "string" ? body.itemTitle : "Verified Item",
       ownerLabel: typeof body?.ownerLabel === "string" ? body.ownerLabel : undefined,
-      privacyMode: body?.privacyMode === "hash_only" ? "hash_only" : "standard",
+      privacyMode: body?.privacyMode === "standard" ? "standard" : "hash_only",
       ownerSecretHash:
         typeof body?.ownerSecretHash === "string" ? body.ownerSecretHash : undefined,
       secretSalt: typeof body?.secretSalt === "string" ? body.secretSalt : undefined,

@@ -241,7 +241,7 @@ function VerifyPageContent() {
               Tap to choose a photo, drop it here, or paste a screenshot
             </p>
             <p className="text-xs text-zinc-400 mt-1">
-              Checks embedded Ed25519 signature first, then 64-bit visual fingerprint
+              Matches listing photos and screenshots instantly—even after platforms compress them
             </p>
           </div>
         </div>
@@ -398,9 +398,9 @@ function VerifyPageContent() {
               </div>
               ) : (
                 <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 text-xs text-zinc-300">
-                  <strong>Private Hash-Only Proof:</strong> Verified via cryptographic fingerprint (
-                  {result.match.similarityPercent}% match) without storing the raw image on Sahfee
-                  servers.
+                  <strong>Private Verification:</strong> Confirmed as a{" "}
+                  {result.match.similarityPercent}% visual match—Sahfee never stores the seller&apos;s
+                  original photos.
                 </div>
               )}
 

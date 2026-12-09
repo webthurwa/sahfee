@@ -26,7 +26,6 @@ import { computePHashFromCanvas } from "@/lib/phash/perceptualHash";
 import { cachePassportLocally, deleteCachedPassportLocally } from "@/lib/cache/offlineStore";
 import { exportPhotoToDevice } from "@/utils/photoExport";
 import {
-  getDefaultPrivacyMode,
   getOwnerSecret,
   getSellerLabel,
   prepareHkdfOwnership,
@@ -155,7 +154,7 @@ export function CameraStudio({
       visualDescriptor?: VisualDescriptor | null;
     }>
   >([]);
-  const [privacyMode, setPrivacyMode] = useState<PrivacyMode>(() => getDefaultPrivacyMode());
+  const privacyMode: PrivacyMode = "hash_only";
   const [itemTitle, setItemTitle] = useState<string>("");
   const [includeCornerBadge, setIncludeCornerBadge] = useState<boolean>(false);
 
@@ -770,10 +769,10 @@ export function CameraStudio({
                   </div>
                   <div className="space-y-1">
                     <h1 className="text-lg sm:text-xl font-black text-white">
-                      Snap a Live Verified Photo
+                      Verify Your Listing Photos
                     </h1>
                     <p className="text-xs sm:text-sm text-zinc-400 max-w-xs mx-auto">
-                      Clean listing photo with invisible Ed25519 proof &amp; stolen-image protection.
+                      No watermarks. No accounts. Sahfee never stores your photos.
                     </p>
                   </div>
                 </button>
@@ -785,7 +784,7 @@ export function CameraStudio({
                     className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 px-5 py-2.5 text-xs font-bold text-zinc-950 transition cursor-pointer shadow-lg shadow-emerald-500/20"
                   >
                     <CameraIcon className="w-4 h-4" />
-                    <span>Open Camera</span>
+                    <span>Take Live Photo</span>
                   </button>
                   <button
                     type="button"
@@ -793,7 +792,7 @@ export function CameraStudio({
                     className="min-h-[44px] inline-flex items-center gap-2 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2.5 text-xs font-semibold text-zinc-200 transition cursor-pointer"
                   >
                     <ImageIcon className="w-4 h-4 text-emerald-400" />
-                    <span>Gallery (Up to 8) + 1 Live Anchor</span>
+                    <span>Pick Gallery Photos (Up to 8)</span>
                   </button>
                 </div>
               </div>
@@ -1018,30 +1017,20 @@ export function CameraStudio({
                 />
               </div>
 
-              <label className="flex items-center justify-between gap-3 rounded-xl bg-black/40 px-3.5 py-2.5 border border-white/5 cursor-pointer min-h-[44px]">
-                <div>
-                  <span className="text-xs font-semibold text-zinc-200 block">
-                    Hash-Only Private Mode (don&apos;t store photo on Sahfee)
-                  </span>
-                  <span className="text-[11px] text-zinc-400">
-                    Keeps your raw photo off Sahfee servers while still indexing pHash stolen-photo armor
-                  </span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={privacyMode === "hash_only"}
-                  onChange={(e) => setPrivacyMode(e.target.checked ? "hash_only" : "standard")}
-                  className="h-4 w-4 accent-emerald-500 cursor-pointer"
-                />
-              </label>
+              <div className="rounded-xl bg-black/40 px-3.5 py-2.5 border border-white/5">
+                <p className="text-xs font-semibold text-emerald-300">Private by Design</p>
+                <p className="text-[11px] text-zinc-400">
+                  Sahfee never stores your photos—only a secure fingerprint is saved, with zero visible watermarks.
+                </p>
+              </div>
 
               <label className="flex items-center justify-between gap-3 rounded-xl bg-black/40 px-3.5 py-2.5 border border-white/5 cursor-pointer min-h-[44px]">
                 <div>
                   <span className="text-xs font-semibold text-zinc-200 block">
-                    Add subtle corner badge when saving photo
+                    Add subtle corner badge
                   </span>
                   <span className="text-[11px] text-zinc-400">
-                    Off by default &mdash; clean photo carries invisible Ed25519 proof + pHash
+                    Off by default &mdash; photos stay clean with invisible protection
                   </span>
                 </div>
                 <input
@@ -1078,10 +1067,10 @@ export function CameraStudio({
                   <ShieldCheck className="w-4 h-4" />
                   <span>
                     {isSigning
-                      ? "Signing..."
+                      ? "Verifying…"
                       : galleryQueue.length > 0
-                        ? `Verify Anchor + ${galleryQueue.length} Photo${galleryQueue.length > 1 ? "s" : ""}`
-                        : "Create Verified Photo"}
+                        ? `Verify ${galleryQueue.length + 1} Photos`
+                        : "Verify Photo"}
                   </span>
                 </button>
               </div>
@@ -1115,22 +1104,20 @@ export function CameraStudio({
                 {exported ? <Check className="w-4 h-4 stroke-[3]" /> : <Share2 className="w-4 h-4" />}
                 <span>
                   {exported
-                    ? "Saved to Photos!"
+                    ? "Ready to Share!"
                     : isExporting
-                    ? "Saving..."
-                    : includeCornerBadge
-                    ? "Save Photo (With Badge)"
-                    : "Save Clean Photo for Listing"}
+                    ? "Preparing…"
+                    : "Share Verified Photo"}
                 </span>
               </button>
 
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-bold text-white transition cursor-pointer"
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-300 transition cursor-pointer"
               >
                 {copiedLink ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                <span>{copiedLink ? "Verification Link Copied!" : "Copy Verification Link"}</span>
+                <span>{copiedLink ? "Link Copied" : "Copy Verification Link"}</span>
               </button>
 
               <div className="grid grid-cols-3 gap-2 pt-1">
