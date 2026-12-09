@@ -113,9 +113,10 @@ All persistence routes through `ProofStorageAdapter` ([src/lib/storage/types.ts]
 
 ### 3.4 Companion Android App (`../sahfee-android`)
 **Sahfee-Android** mirrors these exact capabilities natively in Kotlin + Jetpack Compose:
-* **Gallery Multi-Select + 1 Live Anchor Shot:** Uses Android’s native `PickMultipleVisualMedia(8)` photo picker followed by `TakePicture` live camera capture, computing on-device `PerceptualHash` + `VisualDescriptor` and calling `POST /api/v1/proofs/batch`.
+* **Gallery Multi-Select + 1 Live Anchor Shot:** Uses Android’s native `PickMultipleVisualMedia(8)` photo picker or Android Share Sheet (`ACTION_SEND` / `ACTION_SEND_MULTIPLE`) followed by `TakePicture` live camera capture, computing on-device `PerceptualHash` + `VisualDescriptor` and calling `POST /api/v1/proofs/batch`. To minimize seller friction, the Share Sheet flow omits manual item-name prompts (auto-generating the title) and avoids exposing technical jargon (`pHash`, `Ed25519`, `Firestore`/`Storage`) on primary consumer surfaces—tucking proof IDs and links behind progressive disclosure.
+* **Zero-Clutter Sharing & Opt-In Gallery Save:** After batch verification in both `MainActivity` and `ShareSheetActivity`, the primary CTA is **Share Verified Photos** (sharing self-verifying JPEGs directly from app cache via `FileProvider` `ACTION_SEND_MULTIPLE`), while **Save to Gallery** (`Pictures/Sahfee`) is explicit and opt-in so sellers aren't forced into duplicate local gallery files.
 * **HKDF Master Key + Encrypted Vault Sync + Recovery Code:** Pure JCA (`HmacSHA256` HKDF + `AES/GCM/NoPadding`) stored in Android Keystore-backed `EncryptedSharedPreferences`, syncing transparently with `/api/v1/vaults/[vaultId]` using the identical `SHF1-XXXX-...` Recovery Code format so Android and Web passports interoperate seamlessly.
-* **Hash-Only Privacy Mode & Cascading "Delete All My Data":** Built into Android Settings calling `POST /api/v1/proofs/erase` and wiping local Keystore vault entries.
+* **Private Verification (Hash-Only Mode) & Cascading "Delete All My Data":** Built into both the Share Sheet and Android Settings (`POST /api/v1/proofs/erase` + local Keystore wipe).
 * **Disputed Verdicts, Live Challenge & Authorized Agent Management:** Supported directly in `SahfeeApiClient.kt` and the Android UI.
 
 ---
