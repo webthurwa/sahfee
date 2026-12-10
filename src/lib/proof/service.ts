@@ -40,6 +40,8 @@ import {
   AgentInvite,
   AuthorizedAgent,
   AuthorizedAgentMatch,
+  CaptureSession,
+  CaptureSessionPendingPhoto,
   EncryptedVaultRecord,
   LiveChallenge,
   LivenessSummary,
@@ -1911,4 +1913,296 @@ export async function deleteEncryptedVault(params: {
     throw new Error("Unauthorized vault deletion.");
   }
   return storage.deleteVault(params.vaultId.trim());
+}
+
+// =============================================================================
+// CROSS-DEVICE DESKTOP-TO-MOBILE QR HANDOFF CAPTURE SESSIONS
+// =============================================================================
+
+export interface CreateCaptureSessionInput {
+  itemTitle?: string;
+  ownerLabel?: string;
+  marketplaceName?: string;
+  ttlMinutes?: number;
+  pendingPhotos?: CaptureSessionPendingPhoto[];
+}
+
+export interface CreateCaptureSessionOutput {
+  session: CaptureSession;
+  deepLinkUrl: string;
+  handoffUrl: string;
+}
+
+export async function createCaptureSession(
+  input: CreateCaptureSessionInput
+): Promise<CreateCaptureSessionOutput> {
+  const storage = getProofStorage();
+  const now = Date.now();
+  const ttlMinutes = Math.min(30, Math.max(2, Number(input.ttlMinutes ?? 10)));
+  const sessionId = generateShortId("ses");
+
+  const sanitizedPhotos: CaptureSessionPendingPhoto[] = [];
+  for (const photo of (input.pendingPhotos || []).slice(0, MAX_GALLERY_PHOTOS_PER_ANCHOR)) {
+    const cleanHex = typeof photo.pHashHex === "string" ? photo.pHashHex.trim().toLowerCase() : "";
+    if (!/^[0-9a-f]{16}$/.test(cleanHex)) continue;
+    sanitizedPhotos.push({
+      pHashHex: cleanHex,
+      sha256:
+        typeof photo.sha256 === "string" && /^[0-9a-fA-F]{64}$/.test(photo.sha256.trim())
+          ? photo.sha256.trim().toLowerCase()
+          : undefined,
+      visualDescriptor: isValidVisualDescriptor(photo.visualDescriptor)
+        ? photo.visualDescriptor
+        : undefined,
+      label: typeof photo.label === "string" ? photo.label.trim().slice(0, 80) : undefined,
+    });
+  }
+
+  const session: CaptureSession = {
+    sessionId,
+    itemTitle: (input.itemTitle || "Verified Item").trim().slice(0, 120),
+    ownerLabel: (input.ownerLabel || "Verified Seller").trim().slice(0, 80),
+    marketplaceName: input.marketplaceName?.trim().slice(0, 60) || undefined,
+    pendingPhotos: sanitizedPhotos,
+    status: "pending",
+    createdAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + ttlMinutes * 60 * 1000).toISOString(),
+  };
+
+  await storage.saveCaptureSession(session);
+  const origin = getIssuerOrigin();
+  const deepLinkUrl = `sahfee://session?id=${encodeURIComponent(sessionId)}&api=${encodeURIComponent(origin)}`;
+  const handoffUrl = `${origin}/verify?session=${encodeURIComponent(sessionId)}`;
+
+  return { session, deepLinkUrl, handoffUrl };
+}
+
+export async function getCaptureSessionById(sessionId: string): Promise<CaptureSession | null> {
+  const storage = getProofStorage();
+  const cleanId = sessionId.trim();
+  if (!cleanId) return null;
+  const session = await storage.getCaptureSession(cleanId);
+  if (!session) return null;
+
+  if (session.status === "pending" && new Date(session.expiresAt).getTime() <= Date.now()) {
+    const expired: CaptureSession = { ...session, status: "expired" };
+    await storage.saveCaptureSession(expired);
+    return expired;
+  }
+
+  return session;
+}
+
+export interface CompleteCaptureSessionInput {
+  anchor: {
+    imageDataUrl: string;
+    pHashHex?: string;
+    liveness?: Partial<LivenessSummary>;
+    visualDescriptor?: VisualDescriptor;
+  };
+  ownerLabel?: string;
+  ownerSecretHash?: string;
+  secretSalt?: string;
+  privacyMode?: PrivacyMode;
+}
+
+export interface CompleteCaptureSessionOutput {
+  session: CaptureSession;
+  masterProof: PublicProofRecord;
+  attachedProofs: PublicProofRecord[];
+  ownerSecret?: string;
+  proofUrl: string;
+  selfVerifyingImageDataUrl: string;
+}
+
+export async function completeCaptureSession(
+  sessionId: string,
+  input: CompleteCaptureSessionInput
+): Promise<CompleteCaptureSessionOutput> {
+  const storage = getProofStorage();
+  const session = await getCaptureSessionById(sessionId);
+  if (!session) {
+    throw new Error("Capture session not found.");
+  }
+  if (session.status === "expired") {
+    throw new Error("This desktop verification QR has expired. Generate a new QR code on your computer.");
+  }
+  if (session.status === "completed") {
+    throw new Error("This desktop verification session has already been completed.");
+  }
+
+  if (!input.anchor?.imageDataUrl) {
+    throw new Error("A live anchor camera photo is required to complete this handoff session.");
+  }
+
+  const livenessScore = Number(input.anchor.liveness?.score ?? 98.5);
+  if (livenessScore < 85 || input.anchor.liveness?.screenCheckPassed === false) {
+    throw new Error(
+      "Live anchor camera check did not pass. Aim directly at the physical item (not a screen)."
+    );
+  }
+
+  const resolvedOwnerLabel = (input.ownerLabel || session.ownerLabel || "Verified Seller")
+    .trim()
+    .slice(0, 80);
+  const privacyMode: PrivacyMode = input.privacyMode === "standard" ? "standard" : "hash_only";
+  const bundleId = session.pendingPhotos.length > 0 ? generateShortId("bnd") : undefined;
+
+  // 1. Create the live-captured Master Anchor Proof
+  const masterCreated = await createVerifiedProof({
+    itemTitle: session.itemTitle,
+    imageDataUrl: input.anchor.imageDataUrl,
+    pHashHex: input.anchor.pHashHex,
+    ownerLabel: resolvedOwnerLabel,
+    privacyMode,
+    ownerSecretHash: input.ownerSecretHash,
+    secretSalt: input.secretSalt,
+    visualDescriptor: input.anchor.visualDescriptor,
+    proofTier: session.pendingPhotos.length > 0 ? "live_anchored" : "live",
+    bundleId,
+    liveness: {
+      score: livenessScore,
+      method: input.anchor.liveness?.method || "Sahfee Android QR Handoff Live Anchor",
+      screenCheckPassed: true,
+      verifiedAt: input.anchor.liveness?.verifiedAt || new Date().toISOString(),
+    },
+  });
+
+  // 2. Anchor any pending desktop gallery photo fingerprints under the Master Proof (zero raw image storage)
+  const masterRecord = await storage.getProof(masterCreated.proof.proofId);
+  const attachedProofs: PublicProofRecord[] = [];
+  let rejectedCount = 0;
+  let totalSimilarity = 0;
+
+  if (masterRecord && session.pendingPhotos.length > 0) {
+    const anchorDescriptor = isValidVisualDescriptor(input.anchor.visualDescriptor)
+      ? input.anchor.visualDescriptor
+      : undefined;
+
+    for (let i = 0; i < session.pendingPhotos.length; i++) {
+      const pending = session.pendingPhotos[i];
+      const pHashHex = pending.pHashHex.toLowerCase();
+      const pHashBinary = hexToBinaryPHash(pHashHex);
+
+      // Skip if identical pHash already exists from the master or another proof
+      const existingDup = await storage.findByPHash(pHashBinary, 2);
+      const activeDup = existingDup.find((m) => m.record.status !== "revoked_by_challenge");
+      if (activeDup) {
+        if (activeDup.record.proofId === masterRecord.proofId) {
+          totalSimilarity += 100;
+          continue;
+        }
+        rejectedCount++;
+        continue;
+      }
+
+      let similarityScore = 88;
+      let matchTag: "strong_match" | "detail_angle" = "strong_match";
+      if (anchorDescriptor && isValidVisualDescriptor(pending.visualDescriptor)) {
+        const evalResult = evaluateVisualAnchorMatch({
+          anchorDescriptor,
+          candidateDescriptor: pending.visualDescriptor,
+          anchorPHash: masterRecord.pHashBinary,
+          candidatePHash: pHashBinary,
+        });
+        if (evalResult.verdict === "mismatch") {
+          rejectedCount++;
+          continue;
+        }
+        similarityScore = evalResult.scorePercent;
+        matchTag = evalResult.verdict === "strong_match" ? "strong_match" : "detail_angle";
+      }
+
+      const childId = generateShortProofId();
+      const capturedAt = new Date().toISOString();
+      const childSha =
+        pending.sha256 ||
+        computeImageSha256(Buffer.from(`${masterRecord.proofId}:${pHashHex}:${i}`, "utf-8"));
+      const childTitle = pending.label
+        ? `${session.itemTitle} (${pending.label})`
+        : `${session.itemTitle} (Photo ${i + 1})`;
+
+      const signedChild = signProofManifest({
+        proofId: childId,
+        capturedAt,
+        sha256: childSha,
+        pHash: pHashHex,
+        itemTitle: childTitle,
+        livenessScore: Math.round(masterRecord.liveness.score),
+      });
+
+      const childRecord: ProofRecord = {
+        proofId: childId,
+        itemTitle: childTitle,
+        imageUrl: "",
+        mimeType: "image/jpeg",
+        sha256: childSha,
+        pHashHex,
+        pHashBinary,
+        capturedAt,
+        status: "verified",
+        liveness: masterRecord.liveness,
+        ownerId: masterRecord.ownerId,
+        ownerLabel: masterRecord.ownerLabel,
+        ownerSecretHash: masterRecord.ownerSecretHash,
+        secretSalt: masterRecord.secretSalt,
+        transferCount: 0,
+        transferHistory: [],
+        signedProof: signedChild,
+        proofTier: "live_anchored",
+        privacyMode: "hash_only",
+        imageStored: false,
+        anchorProofId: masterRecord.proofId,
+        bundleId,
+        anchorSimilarityScore: similarityScore,
+        anchorMatchTag: matchTag,
+        visualDescriptor: pending.visualDescriptor,
+      };
+
+      await storage.saveProof(childRecord);
+      attachedProofs.push(toPublicProof(childRecord));
+      totalSimilarity += similarityScore;
+    }
+
+    if (attachedProofs.length > 0) {
+      const updatedMaster: ProofRecord = {
+        ...masterRecord,
+        attachedProofIds: attachedProofs.map((p) => p.proofId),
+      };
+      await storage.saveProof(updatedMaster);
+      masterCreated.proof = toPublicProof(updatedMaster);
+    }
+  }
+
+  const matchedCount = attachedProofs.length;
+  const averageSimilarity =
+    matchedCount > 0 ? Math.round(totalSimilarity / matchedCount) : 100;
+
+  const completedSession: CaptureSession = {
+    ...session,
+    ownerLabel: resolvedOwnerLabel,
+    status: "completed",
+    completedAt: new Date().toISOString(),
+    masterProofId: masterCreated.proof.proofId,
+    attachedProofIds: attachedProofs.map((p) => p.proofId),
+    proofUrl: masterCreated.proofUrl,
+    masterProof: masterCreated.proof,
+    attachedProofs,
+    matchSummary: {
+      matchedCount,
+      rejectedCount,
+      averageSimilarity,
+    },
+  };
+
+  await storage.saveCaptureSession(completedSession);
+
+  return {
+    session: completedSession,
+    masterProof: masterCreated.proof,
+    attachedProofs,
+    ...(masterCreated.ownerSecret ? { ownerSecret: masterCreated.ownerSecret } : {}),
+    proofUrl: masterCreated.proofUrl,
+    selfVerifyingImageDataUrl: masterCreated.selfVerifyingImageDataUrl,
+  };
 }

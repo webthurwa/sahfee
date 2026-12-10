@@ -24,6 +24,7 @@ import { getStorage } from "firebase-admin/storage";
 import { comparePHashes } from "../phash/perceptualHash";
 import {
   AgentInvite,
+  CaptureSession,
   EncryptedVaultRecord,
   LiveChallenge,
   ProofRecord,
@@ -232,6 +233,11 @@ export class FirebaseProofStorageAdapter implements ProofStorageAdapter {
   private get agentInvitesCollection() {
     const { db } = getFirebaseState();
     return db.collection(`${getCollectionPrefix()}_agent_invites`);
+  }
+
+  private get captureSessionsCollection() {
+    const { db } = getFirebaseState();
+    return db.collection(`${getCollectionPrefix()}_capture_sessions`);
   }
 
   private getStorageBucket() {
@@ -580,5 +586,19 @@ export class FirebaseProofStorageAdapter implements ProofStorageAdapter {
     if (snap.empty) return 0;
     await Promise.all(snap.docs.map((doc) => doc.ref.delete()));
     return snap.size;
+  }
+
+  async saveCaptureSession(session: CaptureSession): Promise<void> {
+    await this.captureSessionsCollection.doc(session.sessionId).set(stripUndefined(session));
+  }
+
+  async getCaptureSession(sessionId: string): Promise<CaptureSession | null> {
+    const snap = await this.captureSessionsCollection.doc(sessionId).get();
+    if (!snap.exists) return null;
+    return (snap.data() as CaptureSession) || null;
+  }
+
+  async deleteCaptureSession(sessionId: string): Promise<void> {
+    await this.captureSessionsCollection.doc(sessionId).delete();
   }
 }

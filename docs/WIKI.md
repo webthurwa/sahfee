@@ -77,6 +77,7 @@ Peer-to-peer marketplaces (Facebook Marketplace, Craigslist, OfferUp, Jiji, What
 * **The Chosen Architecture:**
   * **All Live Capture → Native Sahfee Android App (`../sahfee-android`):** Sellers, authorized agents, and live ownership challengers capture live photos natively via Android's camera pipeline and REST API v1 (`POST /api/v1/proofs`, `POST /api/v1/proofs/batch`, `POST /api/v1/proofs/[id]/challenge/*`, `POST /api/v1/agents/[token]/photos`).
   * **Verification-Only Web App (`sahfee` / `app.sahfee.tech`):** `/` and `/verify` share `<PhotoVerifier />` for instant browser verification (screenshot paste `⌘V`, file drop, or proof link lookup), `/p/[id]` displays live proof status and inline photo checking, `/claim/[token]` handles ownership handover, and `/agent/[token]` displays read-only authorization status with 1-tap token copy for the Android app. All backend REST API v1 routes remain intact for the Android app and marketplace integrations.
+  * **Cross-Device Desktop-to-Mobile QR Handoff (`POST /api/v1/sessions`):** When a seller uploads unverified photos on a desktop web marketplace (or doesn't pre-verify on their phone), the marketplace sends only one-way visual fingerprints (`pHashHex` + optional `VisualDescriptor` — zero raw photo storage) to `POST /api/v1/sessions` and renders the returned `sahfee://session?id=...&api=...` deep link as a 10-minute QR code. Scanning on the **Sahfee Android app** opens directly to a 1-shot Live Anchor Camera (`POST /api/v1/sessions/[id]/complete`), verifies liveness + visual consistency, and automatically flips the polling desktop page (`GET /api/v1/sessions/[id]`) to **Verified Physical Possession ✓** without re-uploading. Standard non-Android uploads remain non-blocking while still passing through the `POST /api/v1/verify` stolen-photo upload gate.
 
 ---
 
@@ -114,6 +115,9 @@ Peer-to-peer marketplaces (Facebook Marketplace, Craigslist, OfferUp, Jiji, What
 | `POST /api/v1/agents/[token]/photos` | Attach agent’s own live photo linked to Master Proof | Active Agent Invite Token |
 | `POST /api/v1/vaults/challenge` | Issue WebAuthn Passkey challenge + PRF salt | Public |
 | `GET/PUT/DELETE /api/v1/vaults/[vaultId]` | Fetch, upsert, or delete opaque AES-256-GCM encrypted keyring blob | `x-sahfee-vault-token` (PUT/DELETE) |
+| `POST /api/v1/sessions` | Create ephemeral Cross-Device Desktop-to-Phone QR Handoff session (stores pHash fingerprints only, zero raw photos) | Public |
+| `GET /api/v1/sessions/[id]` | Poll desktop QR handoff status (`pending` / `completed` / `expired`) | Public |
+| `POST /api/v1/sessions/[id]/complete` | Complete desktop QR handoff from Sahfee Android app with 1 Live Anchor shot | Native Mobile Live Capture |
 
 ### 3.3 Storage Layer Parity
 All persistence routes through `ProofStorageAdapter` ([src/lib/storage/types.ts](../src/lib/storage/types.ts)):
@@ -129,6 +133,7 @@ All persistence routes through `ProofStorageAdapter` ([src/lib/storage/types.ts]
 * **HKDF Master Key + Encrypted Vault Sync + Recovery Code:** Pure JCA (`HmacSHA256` HKDF + `AES/GCM/NoPadding`) stored in Android Keystore-backed `EncryptedSharedPreferences`, syncing transparently with `/api/v1/vaults/[vaultId]` using the identical `SHF1-XXXX-...` Recovery Code format so Android and Web passports interoperate seamlessly.
 * **Cascading "Delete All My Data":** Built into Android Settings (`POST /api/v1/proofs/erase` + local Keystore wipe).
 * **Disputed Verdicts, Live Challenge & Authorized Agent Management:** Supported directly in `SahfeeApiClient.kt` and both the in-app and Share Sheet Android UIs.
+* **Cross-Device Desktop QR Handoff (`sahfee://session`):** Registered via `MainActivity` deep link (`android:launchMode="singleTop"`) plus manual session code entry (`ses_...`), fetching `GET /api/v1/sessions/[id]`, capturing 1 live anchor shot, and completing `POST /api/v1/sessions/[id]/complete` so desktop marketplace uploads flip to verified in real time.
 
 ### 3.5 Companion iOS App (`../sahfee-ios`)
 **Sahfee-iOS** mirrors these exact capabilities natively in Swift + SwiftUI with zero third-party dependencies (`CryptoKit`, `Security` Keychain, `PhotosUI`, `ImageIO`, `CoreGraphics`):

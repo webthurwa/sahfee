@@ -7,6 +7,7 @@
 
 import {
   AgentInvite,
+  CaptureSession,
   EncryptedVaultRecord,
   LiveChallenge,
   ProofRecord,
@@ -62,4 +63,9 @@ export interface ProofStorageAdapter {
   deleteAgentInvite(token: string): Promise<void>;
   deleteAgentInvitesByProofId(proofId: string): Promise<number>;
   deleteAgentInvitesByAgentId(proofId: string, agentId: string): Promise<number>;
+
+  // Cross-Device Desktop-to-Mobile QR Handoff Capture Sessions
+  saveCaptureSession(session: CaptureSession): Promise<void>;
+  getCaptureSession(sessionId: string): Promise<CaptureSession | null>;
+  deleteCaptureSession(sessionId: string): Promise<void>;
 }

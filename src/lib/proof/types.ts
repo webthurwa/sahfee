@@ -121,6 +121,37 @@ export interface LiveChallenge {
   consumed?: boolean;
 }
 
+export type CaptureSessionStatus = "pending" | "completed" | "expired";
+
+export interface CaptureSessionPendingPhoto {
+  pHashHex: string;
+  sha256?: string;
+  visualDescriptor?: VisualDescriptor;
+  label?: string;
+}
+
+export interface CaptureSession {
+  sessionId: string;
+  itemTitle: string;
+  ownerLabel: string;
+  marketplaceName?: string;
+  pendingPhotos: CaptureSessionPendingPhoto[];
+  status: CaptureSessionStatus;
+  createdAt: string;
+  expiresAt: string;
+  completedAt?: string;
+  masterProofId?: string;
+  attachedProofIds?: string[];
+  proofUrl?: string;
+  masterProof?: PublicProofRecord;
+  attachedProofs?: PublicProofRecord[];
+  matchSummary?: {
+    matchedCount: number;
+    rejectedCount: number;
+    averageSimilarity: number;
+  };
+}
+
 export interface EncryptedVaultRecord {
   vaultId: string;
   /** SHA-256 hex digest of the client-derived vaultAuthToken (never returned publicly) */

@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   AgentInvite,
+  CaptureSession,
   EncryptedVaultRecord,
   LiveChallenge,
   ProofRecord,
@@ -26,6 +27,7 @@ interface PersistedStoreFile {
   vaults?: Record<string, EncryptedVaultRecord>;
   challenges?: Record<string, LiveChallenge>;
   agentInvites?: Record<string, AgentInvite>;
+  captureSessions?: Record<string, CaptureSession>;
 }
 
 interface LocalMemoryState {
@@ -36,6 +38,7 @@ interface LocalMemoryState {
   vaults: Map<string, EncryptedVaultRecord>;
   challenges: Map<string, LiveChallenge>;
   agentInvites: Map<string, AgentInvite>;
+  captureSessions: Map<string, CaptureSession>;
   chunkIndexes: Map<number, Map<string, Set<string>>>;
 }
 
@@ -116,6 +119,7 @@ function getState(): LocalMemoryState {
     vaults: new Map(),
     challenges: new Map(),
     agentInvites: new Map(),
+    captureSessions: new Map(),
     chunkIndexes: createEmptyChunkIndexes(),
   };
 
@@ -139,6 +143,9 @@ function getState(): LocalMemoryState {
       for (const invite of Object.values(parsed.agentInvites || {})) {
         state.agentInvites.set(invite.token, invite);
       }
+      for (const session of Object.values(parsed.captureSessions || {})) {
+        state.captureSessions.set(session.sessionId, session);
+      }
     }
   } catch (err) {
     console.warn("Could not hydrate local store from disk:", err);
@@ -160,6 +167,7 @@ function persistState(state: LocalMemoryState): void {
       vaults: Object.fromEntries(state.vaults.entries()),
       challenges: Object.fromEntries(state.challenges.entries()),
       agentInvites: Object.fromEntries(state.agentInvites.entries()),
+      captureSessions: Object.fromEntries(state.captureSessions.entries()),
     };
     fs.writeFileSync(tempPath, JSON.stringify(payload, null, 2), "utf-8");
     fs.renameSync(tempPath, storePath);
@@ -438,5 +446,22 @@ export class LocalProofStorageAdapter implements ProofStorageAdapter {
     }
     if (removed > 0) persistState(state);
     return removed;
+  }
+
+  async saveCaptureSession(session: CaptureSession): Promise<void> {
+    const state = getState();
+    state.captureSessions.set(session.sessionId, session);
+    persistState(state);
+  }
+
+  async getCaptureSession(sessionId: string): Promise<CaptureSession | null> {
+    const state = getState();
+    return state.captureSessions.get(sessionId) || null;
+  }
+
+  async deleteCaptureSession(sessionId: string): Promise<void> {
+    const state = getState();
+    state.captureSessions.delete(sessionId);
+    persistState(state);
   }
 }

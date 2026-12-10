@@ -43,6 +43,9 @@ export async function GET() {
         syncVault: "PUT /api/v1/vaults/{vaultId}",
         getVault: "GET /api/v1/vaults/{vaultId}",
         deleteVault: "DELETE /api/v1/vaults/{vaultId}",
+        createCaptureSession: "POST /api/v1/sessions",
+        getCaptureSession: "GET /api/v1/sessions/{id}",
+        completeCaptureSession: "POST /api/v1/sessions/{id}/complete",
       },
     },
     {
