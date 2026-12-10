@@ -2,8 +2,13 @@
 
 > **Brand:** **Sahfee** (never refer to the brand as `sahfee.tech`; `sahfee.tech` is the web domain URL)  
 > **Audience:** Engineers, Product Designers, Community Contributors, and AI Coding Agents  
-> **Companion Repositories:** `../sahfee-android` (**Sahfee-Android**, Kotlin + Jetpack Compose) and `../sahfee-ios` (**Sahfee-iOS**, Swift + SwiftUI + CryptoKit), both speaking the exact same REST API v1  
-> **Maintenance Rule:** Per [AGENTS.md](../AGENTS.md), every architectural, security, API, or product-direction change **must** update this Wiki in the same pull request or task.
+> **Companion Repositories (5-Repo Ecosystem):**
+> - `../sahfee` (**Sahfee Core**, Next.js verification-only web app, REST API v1, `@sahfee/sdk`, `<sahfee-badge>`)
+> - `../sahfee-android` (**Sahfee-Android**, Kotlin + Jetpack Compose native live capture & verification app)
+> - `../sahfee-ios` (**Sahfee-iOS**, Swift + SwiftUI + CryptoKit native live capture & verification app)
+> - `../sahfee-web` (**Sahfee Marketing Site**, `sahfee.tech` commercial site, `/security`, `/developers`, `/pricing`, `/enterprise`, AEO/SEO/GEO blog & apex proxy)
+> - `../sahfee-marketplace-demo` (**Kova Reference Storefront**, `demo.sahfee.tech` interactive marketplace demo)
+> **Maintenance Rule:** Per `AGENTS.md` in **every** Sahfee repository, every architectural, security, API, UX, or copy change in **any of the 5 folders** (`sahfee`, `sahfee-android`, `sahfee-ios`, `sahfee-web`, `sahfee-marketplace-demo`) **must** update this Wiki and keep factual claims synchronized across all repos in the same task.
 
 ---
 
@@ -143,11 +148,21 @@ All persistence routes through `ProofStorageAdapter` ([src/lib/storage/types.ts]
 * **iOS Share Extension (`SahfeeShareExtension`):** Runs offline Ed25519 + live registry checks inline inside the Share Sheet and hands off up to 8 photos to the main app for the 1 Live Anchor Shot.
 * **Keychain Vault, Courier Handover, Live Challenge, Authorized Agents & Cascading Erasure:** Full parity with Web and Sahfee-Android (`POST /api/v1/proofs/erase` cleanly separated from local device clearing).
 
+### 3.6 Marketing Website & Apex Proxy (`../sahfee-web`)
+**Sahfee-Web** powers `https://sahfee.tech` on Firebase App Hosting (`sahfee-marketing`):
+* **Transparent Apex Proxy (`next.config.ts`):** Proxies `/p/:id*`, `/verify`, `/claim/:token*`, `/api/v1/:path*`, `/.well-known/sahfee-keys.json`, and `/embed.js` to `NEXT_PUBLIC_APP_URL` (`https://app.sahfee.tech`), with `Permissions-Policy: camera=()` enforced at the HTTP header layer.
+* **Factual Copy Parity Invariants:** All technical claims across `/security`, `/developers`, `/pricing`, `/enterprise`, `src/lib/site.ts`, `llms.txt`, `llms-full.txt`, and `content/blog/*.md` must match ground-truth code in `../sahfee`, `../sahfee-android`, and `../sahfee-ios` (e.g., `imageDataUrl` + `pHash` fields on `POST /api/v1/verify`, `authentic` verdict name, `hash_only` zero raw photo storage default, SHA-256 hashed HKDF `ownerSecret` + per-token salted SHA-256 6-digit delivery PINs, Google Cloud Secret Manager / KMS key vault isolation, native-only mobile capture, and Cross-Device QR Handoff `POST /api/v1/sessions`).
+
+### 3.7 Reference Marketplace Demo (`../sahfee-marketplace-demo`)
+**Kova** (`https://demo.sahfee.tech`) is a standalone Next.js reference storefront demonstrating live marketplace integration against `https://app.sahfee.tech` (with an automatic Node.js Ed25519 + 64-bit pHash local fallback engine when upstream is unreachable):
+* **3-Path Desktop Upload UX (`SellVerifyModal.tsx`):** Automatically runs `POST /api/sahfee/verify` on photo selection (blocking stolen screenshots and auto-recognizing pre-verified Sahfee photos), generates a real scannable `sahfee://session` QR code with live polling (`GET /api/sahfee/sessions/[id]`) + demo Android scan simulator (`POST /api/sahfee/sessions/[id]/complete`), and preserves a non-blocking unverified upload fallback for desktop/iOS sellers (`Permissions-Policy: camera=()`).
+* **Live Integration Inspector (`IntegrationInspectorDrawer.tsx`):** Streams live HTTP wire traces and provides copy-ready snippets for upload-time blocking, Cross-Device QR Handoff, `@sahfee/sdk` offline verification, and `<sahfee-badge>`.
+
 ---
 
-## 4. Wiki Update Checklist (For Humans & AI Agents)
+## 4. Wiki Update Checklist (For Humans & AI Agents Across All 5 Repos)
 
-Before finishing any feature, refactor, or architectural change in **any** of `sahfee`, `sahfee-android`, or `sahfee-ios`, check:
-1. Did we add, remove, or change an API endpoint, proof status, or cryptographic primitive? → Update **Section 3** and [docs/openapi.yaml](./openapi.yaml).
-2. Did we introduce a new UX trade-off or reject an alternative design? → Record the **"Why"** in **Section 2** so future contributors don’t accidentally re-introduce rejected anti-patterns (such as unattested gallery badges or burst-only camera UX).
-3. Does the change affect `sahfee-android` or `sahfee-ios`? → Sync the corresponding models, API client methods, and UI in `../sahfee-android` and `../sahfee-ios`.
+Before finishing any feature, refactor, copy update, or architectural change in **any** of `sahfee`, `sahfee-android`, `sahfee-ios`, `sahfee-web`, or `sahfee-marketplace-demo`, check:
+1. **Protocol & API Parity:** Did we add, remove, or change an API endpoint, request/response field, verdict name, proof status, or cryptographic primitive? → Update **Section 3**, [docs/openapi.yaml](./openapi.yaml), `../sahfee-web` (`/developers`, `/security`, blog snippets), and `../sahfee-marketplace-demo` (`serverBridge.ts`, `fallbackEngine.ts`, `IntegrationInspectorDrawer.tsx`).
+2. **Product & Security Trade-Offs:** Did we introduce a new UX trade-off or security invariant (such as native-only capture or zero photo storage)? → Record the **"Why"** in **Section 2** and audit `../sahfee-web` (`/security`, `/pricing`, `/enterprise`, FAQs, blog posts) so public copy never drifts from actual behavior.
+3. **Cross-Platform Client Sync:** Does the change affect `sahfee-android`, `sahfee-ios`, `sahfee-web`, or `sahfee-marketplace-demo`? → Sync models, API clients, deep links, headers, and UI across the affected sibling repositories in the same task.
