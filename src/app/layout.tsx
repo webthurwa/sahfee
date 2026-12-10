@@ -23,9 +23,9 @@ export const metadata: Metadata = {
     title: "Sahfee",
   },
   openGraph: {
-    title: "Sahfee — Verified Digital Passport for Marketplace Items",
+    title: "Sahfee — Instant Marketplace Photo Verification",
     description:
-      "Verify genuine ownership with live camera capture and cryptographic chain-of-custody. Powered by Sahfee.",
+      "Verify marketplace listing photos and screenshots instantly in your browser. Live photo capture is powered by the Sahfee Android app.",
     url: "https://sahfee.tech",
     siteName: "Sahfee",
     type: "website",

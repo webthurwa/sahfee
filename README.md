@@ -15,7 +15,7 @@ No crypto wallets. No NFTs. No ugly watermarks or fakeable photo stickers.
 Scammers steal real listing photos, repost them at a lower price, and disappear with buyer deposits—or Photoshop fake "Verified" badges onto stolen pictures. Sahfee stops image hijacking with lightweight, standard web primitives:
 
 1. **100% Clean Self-Verifying Photos (Ed25519 + Invisible JPEG Metadata)**
-   When a seller snaps a live photo, Sahfee signs a compact proof manifest with **Ed25519** and embeds it invisibly inside the JPEG `COM` segment (`SAHFEE:v1:`). Listing photos stay completely clean—**Sahfee never stamps badges or watermarks onto photos**, so scammers cannot Photoshop a fake sticker and buyers always verify live proof directly.
+   When a seller captures a live photo in the **Sahfee Android app**, Sahfee signs a compact proof manifest with **Ed25519** and embeds it invisibly inside the JPEG `COM` segment (`SAHFEE:v1:`). Listing photos stay completely clean—**Sahfee never stamps badges or watermarks onto photos**, so scammers cannot Photoshop a fake sticker and buyers always verify live proof directly on the web.
 2. **Automatic Upload-Time Perceptual Hash Blocking (64-bit DCT pHash)**
    At capture time, Sahfee indexes a tiny **8-byte one-way visual fingerprint** (64-bit DCT pHash) in a 4×16-bit Pigeonhole index. Even when a marketplace strips EXIF metadata or a scammer screenshots and crops a photo, `POST /api/v1/verify` catches and blocks stolen, `in_transit`, or `reported_stolen` images in milliseconds before any buyer sees the fake listing.
 3. **In-Person & Third-Party Courier Handovers (`in_transit` Lock + 6-Digit Delivery PIN)**
@@ -23,9 +23,9 @@ Scammers steal real listing photos, repost them at a lower price, and disappear 
    - **Third-Party Courier Delivery (`mode: "delivery"`, `requirePin: true`):** Immediately locks the proof to **`in_transit`** (blocking double-selling while on the road) and generates a CSPRNG **6-digit buyer delivery PIN** (`crypto.randomInt`). Sahfee stores only a per-token salted SHA-256 hash verified in constant time (`crypto.timingSafeEqual`) with a hard **5-attempt lockout**—working with any local courier or rider with zero courier API integration.
    - **Shipped Marketplace Auto-Release (`mode: "delivery"`, `requirePin: false`):** Locks the item `in_transit` at dispatch; once the carrier webhook confirms delivery and escrow clears, the marketplace backend calls `POST /api/v1/claims/[token]` automatically.
    - **Returned / Undelivered Rollback (`DELETE /api/v1/claims/[token]`):** Cancels an undelivered `in_transit` transfer (owner-authorized) and unlocks the proof cleanly back to `verified`.
-4. **Sub-Second Direct Verification**
-   - `sahfee.tech/p/[id]` — Clean hero photo + live verification verdict + Open Graph link preview.
-   - `sahfee.tech/verify` — Paste (`⌘V`), drop, or link-check any marketplace screenshot directly.
+4. **Sub-Second Verification-Only Web App**
+   - `sahfee.tech/` & `sahfee.tech/verify` — Paste (`⌘V`), drop, or link-check any marketplace screenshot directly (no browser camera capture; all live capturing is done in the Sahfee Android app).
+   - `sahfee.tech/p/[id]` — Clean proof verdict + inline screenshot verification + Open Graph link preview.
    - `sahfee.tech/claim/[token]` — Redeem an in-person QR pickup or confirm a 6-digit courier delivery handover.
 
 ---

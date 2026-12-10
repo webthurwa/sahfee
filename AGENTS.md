@@ -28,7 +28,7 @@ Every AI agent, engineer, or contributor modifying this repository must abide by
    - Touch targets must be at least $44 \times 44$px (`min-h-[44px] min-w-[44px]`).
    - Contrast ratio must meet WCAG AA ($\ge 4.5:1$ for normal text, $\ge 3:1$ for large text).
    - All interactive icons must have `aria-label` or `title` attributes and visible focus rings.
-   - Camera-driven UX: Viewfinder is the hero; never force camera permission prompts on cold page load.
+   - Verification-first web UX: All live photo capturing is performed exclusively in the **Sahfee Android app** (`../sahfee-android`); the web app (`sahfee`) is strictly for verification, proof inspection, and ownership handover (`Permissions-Policy: camera=()` — never invoke `getUserMedia` or browser camera capture on the web).
 4. **Public Verification URL Schema:** Keep clean, predictable public URLs (`sahfee.tech/p/[id]` for proofs, `sahfee.tech/claim/[token]` for transfers, `sahfee.tech/verify` for image checks).
 5. **Zero Web3 Jargon on Client Surfaces:** Never expose terms like "wallet address", "mint gas", "smart contract", "NFT", "ERC-721", or "seed phrase" in user interfaces. Use human concepts: "Verified Live Photo", "Proof of Custody", "Transfer to Buyer".
 6. **Mobile-First Priority:** Test and verify all layout changes at mobile viewport widths (375px–430px) first before desktop. Marketplace buyers and sellers operate predominantly on mobile browsers.
@@ -48,9 +48,9 @@ On peer-to-peer marketplaces:
 
 ### 2.2 Core Technical Choices & Rationale
 
-#### A. Mobile Web (PWA) First vs. Native Mobile App
-* **Decision:** Build a responsive Mobile Web App first (`sahfee.tech`).
-* **Why:** The buyer funnel cannot tolerate an app store install barrier. When a buyer taps a Sahfee verification link on Facebook Messenger, the proof page must render in Mobile Safari or Chrome in under one second.
+#### A. Verification-Only Mobile Web (PWA) + Native Android Capture App
+* **Decision:** Keep the Mobile Web App (`sahfee.tech` / `app.sahfee.tech`) strictly **verification-only** (`/`, `/verify`, `/p/[id]`, `/claim/[token]`), while **all live photo capture** happens natively in the **Sahfee Android app** (`../sahfee-android`).
+* **Why:** The buyer funnel cannot tolerate an app store install barrier—when a buyer taps a Sahfee verification link or pastes a listing screenshot in Mobile Safari or Chrome, verification renders in under one second with zero camera prompts. Meanwhile, moving all live capture to the native Android app eliminates browser virtual-camera spoofing and delivers a clean native camera + gallery workflow.
 
 #### B. Next.js App Router (SSR) & Zero-Config Self-Hosting
 * **Decision:** Deploy via Next.js App Router (standalone Docker or any Node.js cloud host such as Cloud Run, Fly.io, Railway, or Vercel).

@@ -7,20 +7,20 @@ export function HowItWorks() {
   const steps = [
     {
       num: "01",
-      title: "Verify With 1 Live Photo",
-      desc: "Confirm you physically have the item—Sahfee creates a tamper-proof fingerprint without ever storing your photos.",
+      title: "Capture Live in the Android App",
+      desc: "Sellers confirm physical possession with 1 live photo in the Sahfee Android app—creating a tamper-proof fingerprint without ever storing photos.",
       icon: <CameraIcon className="w-5 h-5 text-emerald-400" />,
     },
     {
       num: "02",
       title: "Share Clean Photos Anywhere",
-      desc: "Post your watermark-free photos to WhatsApp, Facebook Marketplace, Jiji, or OfferUp with invisible protection built in.",
+      desc: "Post watermark-free photos to WhatsApp, Facebook Marketplace, Jiji, or OfferUp with invisible protection built in.",
       icon: <ShieldCheck className="w-5 h-5 text-emerald-400" />,
     },
     {
       num: "03",
-      title: "Instant Buyer Check & Handover",
-      desc: "Buyers check any listing screenshot in seconds to catch stolen photos—and claim ownership with a 1-time QR or PIN at pickup.",
+      title: "Instant Web Verification & Handover",
+      desc: "Buyers verify any listing screenshot right here in seconds to catch stolen photos—and claim ownership with a 1-time QR or PIN at pickup.",
       icon: <QrCode className="w-5 h-5 text-emerald-400" />,
     },
   ];

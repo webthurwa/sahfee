@@ -2,7 +2,7 @@
 
 > **Brand:** **Sahfee** (never refer to the brand as `sahfee.tech`; `sahfee.tech` is the web domain URL)  
 > **Audience:** Engineers, Product Designers, Community Contributors, and AI Coding Agents  
-> **Companion Repository:** `../sahfee-android` (**Sahfee-Android**, Kotlin + Jetpack Compose client speaking the exact same REST API v1)  
+> **Companion Repositories:** `../sahfee-android` (**Sahfee-Android**, Kotlin + Jetpack Compose) and `../sahfee-ios` (**Sahfee-iOS**, Swift + SwiftUI + CryptoKit), both speaking the exact same REST API v1  
 > **Maintenance Rule:** Per [AGENTS.md](../AGENTS.md), every architectural, security, API, or product-direction change **must** update this Wiki in the same pull request or task.
 
 ---
@@ -66,21 +66,30 @@ Peer-to-peer marketplaces (Facebook Marketplace, Craigslist, OfferUp, Jiji, What
 * **The Chosen Architecture (`/api/v1/proofs/[id]/agents/*` & `/api/v1/agents/[token]/*`):**
   * The owner creates **one Master Proof** and authorizes named agents/brokers (default 14 days, max 60 days), generating a scoped **Agent Link** (`/agent/[token]`).
   * **Broker Transparency:** When a buyer verifies a screenshot on an active authorized agent’s listing, `verifyInput()` checks both `ownerLabel` and active `authorizedAgents[]`, returning: *"Verified Authorized Agent (@agent) on behalf of verified owner (@owner)"*.
-  * **Linked Agent Live Photos:** If permitted (`canAttachOwnPhotos: true`), an agent can snap their own live photos via `/agent/[token]` linked via `parentProofId`.
+  * **Linked Agent Live Photos:** If permitted (`canAttachOwnPhotos: true`), an agent can attach their own live photos via the Sahfee Android app using their Agent Authorization Token (`POST /api/v1/agents/[token]/photos`) linked via `parentProofId`.
   * **Automatic Sale Kill-Switch:** The instant the owner completes a transfer (`redeemTransferClaim`), revokes an agent, or reports the item stolen, **every linked agent authorization and agent-captured child proof automatically closes**—eliminating ghost listings across all brokers simultaneously.
+
+### 2.6 Native Android Capture Only, Verification-Only Web App (Why Browser Camera Capture Was Removed)
+* **The Dilemma:** Browser-based `getUserMedia` camera capture is easily spoofed on desktops and mobile browsers using virtual webcams, OBS streams, or browser extensions, and forces intrusive camera permission dialogs onto a web surface that buyers visit for instant verification.
+* **What We Deliberately Rejected:**
+  * *Browser Camera Capture (`CameraStudio`, web `LiveChallengeModal` camera, web Agent Portal camera)* — removed completely (`Permissions-Policy: camera=()` enforced in HTTP headers and verified by `scripts/test-architecture.mjs`).
+  * *Embeddable Web Capture Widgets* — rejected; `@sahfee/widget` (`<sahfee-badge>`) remains strictly a **verification/status widget** rendered outside listing photos.
+* **The Chosen Architecture:**
+  * **All Live Capture → Native Sahfee Android App (`../sahfee-android`):** Sellers, authorized agents, and live ownership challengers capture live photos natively via Android's camera pipeline and REST API v1 (`POST /api/v1/proofs`, `POST /api/v1/proofs/batch`, `POST /api/v1/proofs/[id]/challenge/*`, `POST /api/v1/agents/[token]/photos`).
+  * **Verification-Only Web App (`sahfee` / `app.sahfee.tech`):** `/` and `/verify` share `<PhotoVerifier />` for instant browser verification (screenshot paste `⌘V`, file drop, or proof link lookup), `/p/[id]` displays live proof status and inline photo checking, `/claim/[token]` handles ownership handover, and `/agent/[token]` displays read-only authorization status with 1-tap token copy for the Android app. All backend REST API v1 routes remain intact for the Android app and marketplace integrations.
 
 ---
 
 ## 3. System Architecture ("The How")
 
 ### 3.1 Cryptography & Offline Verification (`SAHFEE:v1`)
-* **Signing Algorithm:** Ed25519 (`node:crypto` server-side, WebCrypto in `@sahfee/sdk`, BouncyCastle / Android 13+ JCA in Sahfee-Android).
+* **Signing Algorithm:** Ed25519 (`node:crypto` server-side, WebCrypto in `@sahfee/sdk`, BouncyCastle / Android 13+ JCA in Sahfee-Android, Apple `CryptoKit` in Sahfee-iOS).
 * **Public Key Discovery:** `GET /.well-known/sahfee-keys.json` (JWKS).
 * **Canonical Manifest:** Fixed 9-field alphabetical JSON (`capturedAt`, `issuer`, `itemTitle`, `keyId`, `livenessScore`, `pHash`, `proofId`, `sha256`, `version: "1"`). **Never alter these 9 fields** without introducing a new protocol version so offline SDK verifiers never break.
 * **Invisible JPEG Embedding:** Written as a JPEG `COM` (`0xFF 0xFE`) segment prefixed with `SAHFEE:v1:`.
 * **Perceptual Hashing (`pHash`):** 32x32 grayscale downsample → 8x8 low-frequency DCT → 64-bit binary fingerprint indexed across 4×16-bit Pigeonhole buckets for sub-millisecond lookups (creation duplicate rejection: Hamming `≤ 2`; verification match: Hamming `≤ 14`).
 
-### 3.2 REST API v1 Surface (Shared by Web & Sahfee-Android)
+### 3.2 REST API v1 Surface (Shared by Web, Sahfee-Android & Sahfee-iOS)
 
 | Endpoint | Purpose | Auth |
 | :--- | :--- | :--- |
@@ -112,18 +121,28 @@ All persistence routes through `ProofStorageAdapter` ([src/lib/storage/types.ts]
 * **Firebase Adapter ([firebaseAdapter.ts](../src/lib/storage/firebaseAdapter.ts)) & Cloud Function Cleanup ([functions/src/index.ts](../functions/src/index.ts)):** Production Cloud Firestore (`{prefix}_proofs`, `{prefix}_claims`, `{prefix}_vaults`, `{prefix}_challenges`, `{prefix}_agent_invites`) + Cloud Storage (`sahfee-images/{proofId}.{ext}`). The companion `onProofDeleted` Cloud Function v2 trigger (configured in [firebase.json](../firebase.json) with zero hardcoded project IDs) listens on `{prefix}_proofs/{proofId}` deletions so manual Console/Admin deletes also purge Storage binaries and linked documents. Deploy via `npx firebase-tools deploy --only functions --project <PROJECT_ID>`.
 
 ### 3.4 Companion Android App (`../sahfee-android`)
-**Sahfee-Android** mirrors these exact capabilities natively in Kotlin + Jetpack Compose:
+**Sahfee-Android** mirrors these exact capabilities natively in Kotlin + Jetpack Compose as a dual-purpose mobile tool (**Protect Photos** for sellers + **Check Photo** for buyers, complementing zero-install web verification on `sahfee.tech`):
+* **Dual-Mode Home Screen (`MainActivity`) & Shared Verification (`SahfeeVerificationComponents.kt`):** Top segmented switcher toggles cleanly between **Protect Photos** (Gallery Multi-Select + 1 Live Anchor Shot + Protected Photos vault) and **Check Photo** (in-app single-photo picker via `PickVisualMedia`, link/proof-ID lookup, optional seller handle check for stolen listings & Authorized Agents, offline Ed25519 verification, and Live Challenge Override—reusing the exact `VerificationRunner` and verdict UI shared with `ShareSheetActivity`).
 * **Gallery Multi-Select + 1 Live Anchor Shot (Zero Photo Storage):** Uses Android’s native `PickMultipleVisualMedia(8)` photo picker or Android Share Sheet (`ACTION_SEND` / `ACTION_SEND_MULTIPLE`) followed by `TakePicture` live camera capture, computing on-device `PerceptualHash` + `VisualDescriptor` and calling `POST /api/v1/proofs/batch` with `privacyMode = "hash_only"`. To minimize seller friction, there is no item-name prompt and no privacy toggle (always private by design), and consumer copy avoids technical jargon (`pHash`, `Ed25519`, `Firestore`/`Storage`)—tucking proof IDs and links behind progressive disclosure.
-* **Single-Action Zero-Clutter Sharing:** After verification in both `MainActivity` and `ShareSheetActivity`, the single primary CTA is **Share Verified Photos** (sharing self-verifying JPEGs directly from app cache via `FileProvider` `ACTION_SEND_MULTIPLE` with zero duplicate Gallery files).
+* **Android Share Sheet Receiver (`ShareSheetActivity`):** Exposes **Check with Sahfee** (`ShareCheckAlias`) and **Protect with Sahfee** (`ShareProtectAlias`) directly from WhatsApp, Gallery, Chrome, and marketplace apps.
+* **Single-Action Zero-Clutter Sharing:** After protection in both `MainActivity` and `ShareSheetActivity`, the single primary CTA is **Share Verified Photos** (sharing self-verifying JPEGs directly from app cache via `FileProvider` `ACTION_SEND_MULTIPLE` with zero duplicate Gallery files).
 * **HKDF Master Key + Encrypted Vault Sync + Recovery Code:** Pure JCA (`HmacSHA256` HKDF + `AES/GCM/NoPadding`) stored in Android Keystore-backed `EncryptedSharedPreferences`, syncing transparently with `/api/v1/vaults/[vaultId]` using the identical `SHF1-XXXX-...` Recovery Code format so Android and Web passports interoperate seamlessly.
 * **Cascading "Delete All My Data":** Built into Android Settings (`POST /api/v1/proofs/erase` + local Keystore wipe).
-* **Disputed Verdicts, Live Challenge & Authorized Agent Management:** Supported directly in `SahfeeApiClient.kt` and the Android UI.
+* **Disputed Verdicts, Live Challenge & Authorized Agent Management:** Supported directly in `SahfeeApiClient.kt` and both the in-app and Share Sheet Android UIs.
+
+### 3.5 Companion iOS App (`../sahfee-ios`)
+**Sahfee-iOS** mirrors these exact capabilities natively in Swift + SwiftUI with zero third-party dependencies (`CryptoKit`, `Security` Keychain, `PhotosUI`, `ImageIO`, `CoreGraphics`):
+* **Shared `SahfeeCore` Swift Package (`Packages/SahfeeCore`):** Shared by both the main `Sahfee` app and `SahfeeShareExtension`, providing bit-for-bit compatible 64-bit DCT `PerceptualHash`, `SAHFEE:v1:` JPEG `COM` extraction + 9-field alphabetical canonicalization (`JpegProofExtractor`), offline `CryptoKit` Ed25519 verification (`Ed25519Verifier`), `VisualDescriptorExtractor`, `SahfeeApiClient`, and RFC 5869 `HKDF<SHA256>` + `AES.GCM` (`ciphertext || 16-byte tag`) `VaultCrypto` with `SHF1-...` Recovery Codes.
+* **Photos Multi-Select + 1 Live Anchor Shot (Zero Photo Storage):** Uses iOS’s native `PhotosPicker(maxSelectionCount: 8)` or the iOS Share Extension (handing off via App Group `PendingShareBridge` + `sahfee://protect`) followed by native `UIImagePickerController` camera capture, calling `POST /api/v1/proofs/batch` with `privacyMode = "hash_only"`.
+* **Single-Action Zero-Clutter Sharing:** Shares clean self-verifying JPEGs directly from temporary cache via `UIActivityViewController` without duplicating Photos Library files.
+* **iOS Share Extension (`SahfeeShareExtension`):** Runs offline Ed25519 + live registry checks inline inside the Share Sheet and hands off up to 8 photos to the main app for the 1 Live Anchor Shot.
+* **Keychain Vault, Courier Handover, Live Challenge, Authorized Agents & Cascading Erasure:** Full parity with Web and Sahfee-Android (`POST /api/v1/proofs/erase` cleanly separated from local device clearing).
 
 ---
 
 ## 4. Wiki Update Checklist (For Humans & AI Agents)
 
-Before finishing any feature, refactor, or architectural change in **either** `sahfee` or `sahfee-android`, check:
+Before finishing any feature, refactor, or architectural change in **any** of `sahfee`, `sahfee-android`, or `sahfee-ios`, check:
 1. Did we add, remove, or change an API endpoint, proof status, or cryptographic primitive? → Update **Section 3** and [docs/openapi.yaml](./openapi.yaml).
 2. Did we introduce a new UX trade-off or reject an alternative design? → Record the **"Why"** in **Section 2** so future contributors don’t accidentally re-introduce rejected anti-patterns (such as unattested gallery badges or burst-only camera UX).
-3. Does the change affect `sahfee-android`? → Sync the corresponding models, API client methods, and UI in `../sahfee-android`.
+3. Does the change affect `sahfee-android` or `sahfee-ios`? → Sync the corresponding models, API client methods, and UI in `../sahfee-android` and `../sahfee-ios`.

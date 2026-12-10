@@ -46,17 +46,40 @@ const removedPaths = [
   "src/lib/firebase",
   "src/lib/storage/firestoreAdapter.ts",
   "src/app/api/passport",
+  "src/components/camera/CameraStudio.tsx",
   "src/components/camera/LiveCaptureView.tsx",
   "src/components/camera/LivenessChallengeOverlay.tsx",
+  "src/components/passports/PassportList.tsx",
   "src/components/home/Hero.tsx",
   "src/components/home/PassportShowcase.tsx",
   "src/components/layout/Navbar.tsx",
   "src/utils/livenessDetector.ts",
+  "src/utils/passiveLiveness.ts",
+  "src/utils/photoExport.ts",
 ];
 for (const rel of removedPaths) {
   assert(!fs.existsSync(path.join(rootDir, rel)), `Legacy path must be removed: ${rel}`);
 }
-console.log(`   ✓ All ${removedPaths.length} legacy/dead modules confirmed removed.\n`);
+
+// Verify zero browser camera capture (getUserMedia / <video>) remains in the verification-only web app
+function walkFiles(dir) {
+  const entries = fs.readdirSync(dir, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) files.push(...walkFiles(full));
+    else if (entry.isFile() && /\.(ts|tsx|js|jsx)$/.test(entry.name)) files.push(full);
+  }
+  return files;
+}
+for (const file of walkFiles(path.join(rootDir, "src"))) {
+  const content = fs.readFileSync(file, "utf-8");
+  assert(
+    !content.includes("getUserMedia"),
+    `Web app is verification-only and must not call getUserMedia: ${path.relative(rootDir, file)}`
+  );
+}
+console.log(`   ✓ All ${removedPaths.length} legacy/capture modules removed & zero getUserMedia calls verified.\n`);
 
 // 2. Verify real Ed25519 signing & tamper detection
 console.log("2️⃣ Verifying Ed25519 signing, tamper detection & JWK export...");
@@ -135,7 +158,7 @@ const requiredFiles = [
   "src/lib/storage/localAdapter.ts",
   "src/lib/storage/index.ts",
   "src/lib/session/sellerSecrets.ts",
-  "src/utils/passiveLiveness.ts",
+  "src/components/verify/PhotoVerifier.tsx",
   "src/components/ui/QRCodeImage.tsx",
   "src/components/proof/ProofActions.tsx",
   "src/app/.well-known/sahfee-keys.json/route.ts",

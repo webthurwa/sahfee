@@ -1,19 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import Link from "next/link";
+import React, { useState, useEffect, Suspense } from "react";
 import { ShieldCheck, Sliders, SahfeeIcon } from "@/components/icons/Icons";
-import { CameraStudio, CapturedItem } from "@/components/camera/CameraStudio";
+import { PhotoVerifier } from "@/components/verify/PhotoVerifier";
 import { HowItWorks } from "@/components/home/HowItWorks";
 import { OfflineNotice } from "@/components/ui/UIStates";
-import { ItemPassport } from "@/components/passports/PassportList";
 import { SettingsModal } from "@/components/settings/SettingsModal";
-import {
-  getAllCachedPassportsLocally,
-  deleteCachedPassportLocally,
-  cachePassportLocally,
-} from "@/lib/cache/offlineStore";
-import { getOwnerSecret, removeOwnerSecret } from "@/lib/session/sellerSecrets";
 
 export default function Home() {
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
@@ -21,26 +13,6 @@ export default function Home() {
     if (typeof navigator !== "undefined") return navigator.onLine;
     return true;
   });
-  const [passports, setPassports] = useState<ItemPassport[]>([]);
-
-  useEffect(() => {
-    getAllCachedPassportsLocally()
-      .then((cached) => {
-        if (cached && cached.length > 0) {
-          const mapped: ItemPassport[] = cached.map((c) => ({
-            id: (c.passportId || c.id || "") as string,
-            itemTitle: (c.itemTitle || "Verified Item") as string,
-            timestamp: (c.timestamp || c.cachedAt || "Verified") as string,
-            imageDataUrl: (c.imageDataUrl || "") as string,
-            pHashFingerprint: (c.pHashFingerprint || "") as string,
-            status: (c.status || "verified") as ItemPassport["status"],
-            livenessAttestation: c.livenessAttestation as ItemPassport["livenessAttestation"],
-          }));
-          setPassports(mapped);
-        }
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -53,34 +25,6 @@ export default function Home() {
     };
   }, []);
 
-  const handleSavedPassport = (newPassport: CapturedItem) => {
-    setPassports((prev) => [newPassport, ...prev]);
-  };
-
-  const handleDeletePassport = async (proofId: string) => {
-    const secret = getOwnerSecret(proofId);
-    if (secret) {
-      await fetch(`/api/v1/proofs/${encodeURIComponent(proofId)}`, {
-        method: "DELETE",
-        headers: { "x-sahfee-owner-secret": secret },
-      }).catch(() => {});
-      removeOwnerSecret(proofId);
-    }
-    await deleteCachedPassportLocally(proofId);
-    setPassports((prev) => prev.filter((p) => p.id !== proofId));
-  };
-
-  const handleStatusChange = (proofId: string, status: ItemPassport["status"]) => {
-    setPassports((prev) =>
-      prev.map((p) => {
-        if (p.id !== proofId) return p;
-        const updated = { ...p, status };
-        cachePassportLocally(updated).catch(() => {});
-        return updated;
-      })
-    );
-  };
-
   return (
     <div className="min-h-screen bg-[#050508] text-zinc-100 flex flex-col selection:bg-emerald-500 selection:text-black">
       <header className="sticky top-0 z-40 w-full bg-black/70 backdrop-blur-xl border-b border-white/5">
@@ -91,18 +35,15 @@ export default function Home() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Link
-              href="/verify"
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 px-3.5 text-xs font-semibold text-emerald-400 border border-white/10 transition"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              <span>Verify Photo</span>
-            </Link>
+            <span className="min-h-[36px] inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-400 border border-emerald-500/20">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Photo Verification</span>
+            </span>
 
             <button
               type="button"
               onClick={() => setIsSettingsOpen(true)}
-              aria-label="Seller profile and settings"
+              aria-label="Backup, recovery and privacy settings"
               className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white border border-white/10 transition cursor-pointer focus-visible:ring-2 focus-visible:ring-emerald-400"
               title="Settings"
             >
@@ -112,11 +53,7 @@ export default function Home() {
         </div>
       </header>
 
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        onDataErased={() => setPassports([])}
-      />
+      <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
 
       {!isOnline && (
         <div className="max-w-2xl mx-auto px-4 pt-3 w-full">
@@ -126,12 +63,15 @@ export default function Home() {
 
       <main className="flex-1 w-full flex flex-col">
         <section className="w-full pt-2 pb-6">
-          <CameraStudio
-            passports={passports}
-            onSavedPassport={handleSavedPassport}
-            onDeletePassport={handleDeletePassport}
-            onStatusChange={handleStatusChange}
-          />
+          <Suspense
+            fallback={
+              <div className="max-w-2xl mx-auto px-4 py-12 flex justify-center">
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+              </div>
+            }
+          >
+            <PhotoVerifier />
+          </Suspense>
         </section>
 
         <HowItWorks />
@@ -144,7 +84,7 @@ export default function Home() {
             <span className="font-bold text-white">Sahfee</span>
           </div>
           <p className="text-center">
-            Open-source photo authenticity &amp; anti-scam verification for marketplaces.
+            Instant photo authenticity &amp; anti-scam verification for marketplaces.
           </p>
           <a
             href="/.well-known/sahfee-keys.json"
