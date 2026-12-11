@@ -296,7 +296,7 @@ export class LocalProofStorageAdapter implements ProofStorageAdapter {
     const clean = query.trim().toLowerCase();
     if (!clean) return [];
 
-    // Direct ID or sahfee.tech/p/[id] URL match first
+    // Direct ID or /p/[id] URL match first
     const urlIdMatch = clean.match(/\/p\/([a-z0-9_-]+)/i);
     const extractedId = urlIdMatch ? urlIdMatch[1] : clean;
 

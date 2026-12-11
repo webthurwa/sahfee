@@ -53,15 +53,20 @@ export function PassportList({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [reportingId, setReportingId] = useState<string | null>(null);
 
+  const getOrigin = () =>
+    typeof window !== "undefined"
+      ? window.location.origin
+      : (process.env.NEXT_PUBLIC_SAHFEE_ORIGIN || "http://localhost:3000").replace(/\/$/, "");
+
   const handleCopyLink = (id: string) => {
-    const origin = typeof window !== "undefined" ? window.location.origin : "https://sahfee.tech";
+    const origin = getOrigin();
     navigator.clipboard.writeText(`${origin}/p/${id}`);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };
 
   const handleExportPhoto = async (item: ItemPassport) => {
-    const origin = typeof window !== "undefined" ? window.location.origin : "https://sahfee.tech";
+    const origin = getOrigin();
     const result = await exportPhotoToDevice(item.imageDataUrl, {
       filename: `sahfee-${item.id}.jpg`,
       title: item.itemTitle || "Sahfee Verified Item",

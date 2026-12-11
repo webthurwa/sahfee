@@ -48,7 +48,7 @@ export async function exportPhotoToDevice(
   const title = options.title || "Sahfee Verified Item";
   const text =
     options.text ||
-    "Official proof of physical possession verified on Sahfee (https://sahfee.tech)";
+    "Official proof of physical possession verified with Sahfee";
 
   try {
     const blob = dataUrlToBlob(imageDataUrl);

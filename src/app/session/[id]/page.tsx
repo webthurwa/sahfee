@@ -307,7 +307,9 @@ export default function SessionHandoffPage() {
   };
 
   const apiOrigin =
-    typeof window !== "undefined" ? window.location.origin : "https://app.sahfee.tech";
+    typeof window !== "undefined"
+      ? window.location.origin
+      : (process.env.NEXT_PUBLIC_SAHFEE_ORIGIN || "http://localhost:3000").replace(/\/$/, "");
   const androidDeepLink = `sahfee://session?id=${encodeURIComponent(sessionId)}&api=${encodeURIComponent(apiOrigin)}`;
 
   return (

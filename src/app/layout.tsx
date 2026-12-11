@@ -2,11 +2,16 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/pwa/ServiceWorkerRegister";
 
+const appOrigin = (process.env.NEXT_PUBLIC_SAHFEE_ORIGIN || "http://localhost:3000").replace(
+  /\/$/,
+  ""
+);
+
 export const metadata: Metadata = {
   title: "Sahfee — Authentic Physical Ownership & Fraud-Free Marketplace Proofs",
   description:
     "Sahfee guarantees physical possession, authentic ownership, and fraud-free transfer of items on peer-to-peer marketplaces like Facebook Marketplace.",
-  metadataBase: new URL("https://sahfee.tech"),
+  metadataBase: new URL(appOrigin),
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -26,7 +31,7 @@ export const metadata: Metadata = {
     title: "Sahfee — Instant Marketplace Photo Verification & Live Anchor Capture",
     description:
       "Capture live-anchored, watermark-free marketplace proofs and verify listing screenshots instantly in your browser. Native Android & iOS apps add hardware-isolated capture.",
-    url: "https://sahfee.tech",
+    url: appOrigin,
     siteName: "Sahfee",
     type: "website",
   },

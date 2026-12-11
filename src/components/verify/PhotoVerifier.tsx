@@ -241,7 +241,7 @@ export function PhotoVerifier() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Or paste a Sahfee link (sahfee.tech/p/...) or item name"
+              placeholder="Or paste a Sahfee proof link (.../p/shf_...) or item name"
               className="w-full rounded-2xl bg-zinc-900/80 pl-10 pr-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-zinc-500 border border-white/10 focus:border-emerald-500 focus:outline-none transition min-h-[44px]"
             />
             <Search className="absolute left-3.5 top-3.5 w-4 h-4 text-zinc-400" />

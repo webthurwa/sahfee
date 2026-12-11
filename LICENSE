@@ -25,4 +25,5 @@ the permissive MIT License (see each directory's LICENSE file):
 -----------------------------------------------
 Organizations that wish to deploy the Sahfee server inside private networks
 without AGPLv3 copyleft obligations, or that require dedicated SLA and
-integration support, may contact the maintainers for a commercial license.
+integration support, may reach the maintainers via GitHub:
+https://github.com/webthurwa/sahfee

@@ -4,8 +4,12 @@
  * Drop-in marketplace badge with Shadow DOM style isolation and zero dependencies.
  *
  * Usage:
- *   <script src="https://sahfee.tech/embed.js" defer></script>
+ *   <script src="https://your-sahfee-server.example.com/embed.js" defer></script>
  *   <sahfee-badge proof-id="shf_abc12345"></sahfee-badge>
+ *
+ * Or load the script from GitHub Pages and point api-base at your self-hosted server:
+ *   <script src="https://webthurwa.github.io/sahfee/embed.js" defer></script>
+ *   <sahfee-badge proof-id="shf_abc12345" api-base="https://your-sahfee-server.example.com"></sahfee-badge>
  *
  * Optional attributes:
  *   api-base="https://your-self-hosted-sahfee.example.com"
@@ -14,6 +18,17 @@
 (function () {
   if (typeof window === "undefined" || !("customElements" in window)) return;
   if (customElements.get("sahfee-badge")) return;
+
+  const defaultApiBase = (function () {
+    try {
+      if (document.currentScript && document.currentScript.src) {
+        return new URL(document.currentScript.src, window.location.href).origin;
+      }
+    } catch {
+      // Ignore malformed script URL and fall back to page origin
+    }
+    return window.location.origin;
+  })();
 
   function formatAge(iso) {
     const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
@@ -43,7 +58,7 @@
     }
 
     get apiBase() {
-      return (this.getAttribute("api-base") || "https://sahfee.tech").replace(/\/$/, "");
+      return (this.getAttribute("api-base") || defaultApiBase).replace(/\/$/, "");
     }
 
     get theme() {

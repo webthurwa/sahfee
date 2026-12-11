@@ -164,7 +164,7 @@ export function canonicalizeManifest(manifest: ProofManifest): Buffer {
 }
 
 export function getIssuerOrigin(): string {
-  return (process.env.NEXT_PUBLIC_SAHFEE_ORIGIN || "https://sahfee.tech").replace(/\/$/, "");
+  return (process.env.NEXT_PUBLIC_SAHFEE_ORIGIN || "http://localhost:3000").replace(/\/$/, "");
 }
 
 export function getActiveKeyId(): string {

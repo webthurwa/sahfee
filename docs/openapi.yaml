@@ -10,10 +10,13 @@ info:
     detecting stolen marketplace listing photos via 64-bit perceptual hashing (pHash),
     and transferring item custody via single-use links/QR codes.
 servers:
-  - url: https://sahfee.tech
-    description: Hosted Sahfee Cloud
   - url: http://localhost:3000
     description: Local Development / Self-Hosted Server
+  - url: https://{host}
+    description: Self-Hosted Sahfee Instance
+    variables:
+      host:
+        default: proofs.example.com
 paths:
   /.well-known/sahfee-keys.json:
     get:

@@ -69,7 +69,7 @@ console.log("2️⃣ Verifying Ed25519 signing, tamper detection & JWK export...
 const { privateKey, publicKey } = crypto.generateKeyPairSync("ed25519");
 const manifest = {
   capturedAt: new Date().toISOString(),
-  issuer: "https://sahfee.tech",
+  issuer: "https://proofs.example.com",
   itemTitle: "iPhone 16 Pro",
   keyId: "shf-ed25519-test",
   livenessScore: 99,
@@ -123,7 +123,7 @@ console.log("   ✓ @sahfee/sdk extracted JPEG metadata and verified Ed25519 off
 
 // 4. Verify real scannable QR code generation
 console.log("4️⃣ Verifying real ISO-18004 QR code generation...");
-const qrDataUrl = await QRCode.toDataURL("https://sahfee.tech/claim/shf_test1234-secret", {
+const qrDataUrl = await QRCode.toDataURL("https://proofs.example.com/claim/shf_test1234-secret", {
   width: 208,
   errorCorrectionLevel: "M",
 });
@@ -189,6 +189,7 @@ const requiredFiles = [
   "src/components/proof/AgentManagementModal.tsx",
   "docs/WIKI.md",
   "docs/openapi.yaml",
+  "docs/pages/index.html",
   "firebase.json",
   "functions/package.json",
   "functions/src/index.ts",
@@ -201,9 +202,32 @@ const requiredFiles = [
   "docker-compose.yml",
   ".dockerignore",
   ".github/workflows/ci.yml",
+  ".github/workflows/docker.yml",
+  ".github/workflows/pages.yml",
 ];
 for (const rel of requiredFiles) {
   assert(fs.existsSync(path.join(rootDir, rel)), `Required file missing: ${rel}`);
+}
+
+// Verify zero hardcoded retired domain references in shipped runtime code
+function walkFiles(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walkFiles(full));
+    else out.push(full);
+  }
+  return out;
+}
+for (const checkDir of ["src", "packages", "public"]) {
+  for (const filePath of walkFiles(path.join(rootDir, checkDir))) {
+    if (!/\.(ts|tsx|js|mjs|json|html|css)$/i.test(filePath)) continue;
+    const content = fs.readFileSync(filePath, "utf-8");
+    assert(
+      !/sahfee\.tech/i.test(content),
+      `Retired domain sahfee.tech must not be hardcoded in ${path.relative(rootDir, filePath)}`
+    );
+  }
 }
 
 const widgetSrc = fs.readFileSync(path.join(rootDir, "packages/widget/src/sahfee-badge.js"), "utf-8");

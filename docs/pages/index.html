@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Sahfee — Open-Source Marketplace Photo Authenticity &amp; Offline Verifier</title>
+    <meta
+      name="description"
+      content="Open-source live photo authenticity, perceptual-hash stolen-image detection, and ownership handover for peer-to-peer marketplaces. Inspect and verify Sahfee JPEG proofs offline right in your browser."
+    />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #09090b;
+        --surface: #121216;
+        --surface-2: #18181f;
+        --border: rgba(255, 255, 255, 0.1);
+        --text: #f4f4f5;
+        --muted: #a1a1aa;
+        --emerald: #10b981;
+        --emerald-soft: rgba(16, 185, 129, 0.14);
+        --amber: #f59e0b;
+        --amber-soft: rgba(245, 158, 11, 0.14);
+        --red: #f87171;
+        --red-soft: rgba(248, 113, 113, 0.14);
+        --radius: 16px;
+        --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        background: radial-gradient(circle at top, rgba(16, 185, 129, 0.08), transparent 45%), var(--bg);
+        color: var(--text);
+        font-family: var(--font-sans);
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: #6ee7b7;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      a:focus-visible,
+      button:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid var(--emerald);
+        outline-offset: 2px;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 840px;
+        margin: 0 auto;
+        padding: 16px 16px 56px;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 0 24px;
+        border-bottom: 1px solid var(--border);
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--text);
+        font-weight: 800;
+        font-size: 1.15rem;
+        letter-spacing: -0.02em;
+        min-height: 44px;
+      }
+
+      .brand img {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+      }
+
+      nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .nav-link {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 12px;
+        border-radius: 999px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--text);
+        background: var(--surface);
+        border: 1px solid var(--border);
+      }
+
+      .nav-link:hover {
+        text-decoration: none;
+        border-color: rgba(16, 185, 129, 0.5);
+      }
+
+      .hero {
+        padding: 28px 0 20px;
+      }
+
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: var(--emerald-soft);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        color: #6ee7b7;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+
+      h1 {
+        margin: 14px 0 10px;
+        font-size: clamp(1.75rem, 5vw, 2.5rem);
+        line-height: 1.15;
+        letter-spacing: -0.03em;
+      }
+
+      .subtitle {
+        margin: 0;
+        color: var(--muted);
+        font-size: 1rem;
+        max-width: 66ch;
+      }
+
+      .card {
+        margin-top: 20px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+      }
+
+      .card h2 {
+        margin: 0 0 6px;
+        font-size: 1.15rem;
+        letter-spacing: -0.01em;
+      }
+
+      .card-desc {
+        margin: 0 0 16px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .dropzone {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 10px;
+        min-height: 160px;
+        padding: 24px 16px;
+        border-radius: 14px;
+        border: 2px dashed rgba(255, 255, 255, 0.18);
+        background: var(--surface-2);
+        cursor: pointer;
+        transition: border-color 140ms ease, background 140ms ease;
+      }
+
+      .dropzone:hover,
+      .dropzone.is-dragover {
+        border-color: var(--emerald);
+        background: rgba(16, 185, 129, 0.08);
+      }
+
+      .dropzone input[type="file"] {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        cursor: pointer;
+      }
+
+      .dropzone-title {
+        font-weight: 700;
+        font-size: 1rem;
+      }
+
+      .dropzone-hint {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      .actions-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+      }
+
+      button {
+        font-family: inherit;
+        cursor: pointer;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 10px 16px;
+        border-radius: 12px;
+        font-size: 0.88rem;
+        font-weight: 700;
+        border: 1px solid transparent;
+        transition: background 140ms ease, border-color 140ms ease;
+      }
+
+      .btn-primary {
+        background: var(--emerald);
+        color: #052e16;
+      }
+      .btn-primary:hover {
+        background: #34d399;
+      }
+
+      .btn-secondary {
+        background: var(--surface-2);
+        color: var(--text);
+        border-color: var(--border);
+      }
+      .btn-secondary:hover {
+        border-color: rgba(255, 255, 255, 0.3);
+      }
+
+      .field {
+        margin-top: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      label {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      input[type="url"],
+      textarea {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+      }
+
+      textarea {
+        min-height: 92px;
+        resize: vertical;
+      }
+
+      .status-box {
+        margin-top: 16px;
+        padding: 16px;
+        border-radius: 14px;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+      }
+
+      .status-box.ok {
+        border-color: rgba(16, 185, 129, 0.45);
+        background: var(--emerald-soft);
+      }
+
+      .status-box.warn {
+        border-color: rgba(245, 158, 11, 0.45);
+        background: var(--amber-soft);
+      }
+
+      .status-box.err {
+        border-color: rgba(248, 113, 113, 0.45);
+        background: var(--red-soft);
+      }
+
+      .status-title {
+        font-weight: 800;
+        font-size: 1rem;
+        margin: 0 0 4px;
+      }
+
+      .status-body {
+        margin: 0;
+        font-size: 0.9rem;
+        color: var(--text);
+      }
+
+      .meta-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 10px;
+        margin-top: 14px;
+      }
+
+      .meta-item {
+        background: rgba(9, 9, 11, 0.65);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+
+      .meta-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+      }
+
+      .meta-value {
+        font-size: 0.88rem;
+        font-weight: 600;
+        word-break: break-word;
+        margin-top: 2px;
+      }
+
+      details {
+        margin-top: 14px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: rgba(9, 9, 11, 0.6);
+        overflow: hidden;
+      }
+
+      summary {
+        padding: 12px 14px;
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.85rem;
+        font-weight: 700;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      pre {
+        margin: 0;
+        padding: 14px;
+        overflow-x: auto;
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        line-height: 1.5;
+        background: #070709;
+        border-top: 1px solid var(--border);
+        color: #e4e4e7;
+      }
+
+      .code-block {
+        margin-top: 10px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      .code-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 12px;
+        background: var(--surface-2);
+        font-size: 0.78rem;
+        color: var(--muted);
+      }
+
+      .code-copy {
+        min-height: 36px;
+        padding: 4px 10px;
+        font-size: 0.76rem;
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 14px;
+        margin-top: 14px;
+      }
+
+      .mini-card {
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px;
+      }
+
+      .mini-card h3 {
+        margin: 0 0 6px;
+        font-size: 0.96rem;
+      }
+
+      .mini-card p {
+        margin: 0;
+        font-size: 0.86rem;
+        color: var(--muted);
+      }
+
+      footer {
+        margin-top: 32px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 0.84rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <a class="brand" href="https://github.com/webthurwa/sahfee">
+          <img src="./icon.svg" alt="" width="32" height="32" />
+          <span>Sahfee</span>
+        </a>
+        <nav aria-label="Primary">
+          <a class="nav-link" href="#verifier">Offline Verifier</a>
+          <a class="nav-link" href="#self-host">Self-Host</a>
+          <a class="nav-link" href="./openapi.yaml">OpenAPI Spec</a>
+          <a class="nav-link" href="https://github.com/webthurwa/sahfee">GitHub</a>
+        </nav>
+      </header>
+
+      <main>
+        <section class="hero">
+          <span class="pill">Open Source · AGPL-3.0 Server · MIT SDK &amp; Spec</span>
+          <h1>Verify Marketplace Photos Offline. Self-Host Anywhere.</h1>
+          <p class="subtitle">
+            Sahfee adds live photo authenticity, perceptual-hash stolen-image detection, and
+            single-use ownership handovers to peer-to-peer marketplaces—with zero accounts, zero
+            personal data, and clean photos by default.
+          </p>
+        </section>
+
+        <section id="verifier" class="card" aria-labelledby="verifier-heading">
+          <h2 id="verifier-heading">100% Browser Offline Proof Verifier</h2>
+          <p class="card-desc">
+            Inspect any Sahfee-signed JPEG right in your browser using the MIT-licensed
+            <code>@sahfee/sdk</code>. Photos never leave your device.
+          </p>
+
+          <div id="dropzone" class="dropzone" role="region" aria-label="Photo upload dropzone">
+            <input
+              id="file-input"
+              type="file"
+              accept="image/jpeg,image/jpg,.jpg,.jpeg"
+              aria-label="Choose a Sahfee JPEG photo to inspect"
+            />
+            <div class="dropzone-title">Drop a Sahfee JPEG here, tap to browse, or paste (⌘V)</div>
+            <div class="dropzone-hint">
+              Reads the invisible <code>SAHFEE:v1:</code> metadata segment and checks its Ed25519
+              signature locally via WebCrypto.
+            </div>
+          </div>
+
+          <div class="actions-row">
+            <button id="btn-sample" type="button" class="btn-primary">
+              Generate &amp; Verify Sample Proof
+            </button>
+            <button id="btn-clear" type="button" class="btn-secondary">Reset</button>
+          </div>
+
+          <details>
+            <summary>Optional: Issuer Server or Public Key (JWK) for Signature Check</summary>
+            <div style="padding: 14px; border-top: 1px solid var(--border)">
+              <div class="field" style="margin-top: 0">
+                <label for="issuer-url">Self-hosted Sahfee Server URL (fetches /.well-known/sahfee-keys.json)</label>
+                <input
+                  id="issuer-url"
+                  type="url"
+                  placeholder="https://your-sahfee-server.example.com"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="field">
+                <label for="jwk-input">Or paste Public Key JWK / JWKS JSON (100% air-gapped verification)</label>
+                <textarea
+                  id="jwk-input"
+                  placeholder='{"kty":"OKP","crv":"Ed25519","kid":"...","x":"..."}'
+                ></textarea>
+              </div>
+              <div class="actions-row">
+                <button id="btn-recheck" type="button" class="btn-secondary">
+                  Re-check Signature With Key
+                </button>
+              </div>
+            </div>
+          </details>
+
+          <div id="result-area" class="status-box" aria-live="polite">
+            <p class="status-title">Ready to verify a photo</p>
+            <p class="status-body">
+              Select a Sahfee-exported JPEG above, or tap <strong>Generate &amp; Verify Sample Proof</strong>
+              to watch browser-side Ed25519 signing and offline verification in action.
+            </p>
+          </div>
+        </section>
+
+        <section id="self-host" class="card" aria-labelledby="self-host-heading">
+          <h2 id="self-host-heading">Run Your Own Sahfee Server in 30 Seconds</h2>
+          <p class="card-desc">
+            Full live capture, stolen-screenshot matching (64-bit DCT pHash), courier delivery
+            handovers, and Live Challenges run on any machine with Docker or Node.js—zero cloud
+            accounts required.
+          </p>
+
+          <div class="code-block">
+            <div class="code-head">
+              <span>Pre-built image from GitHub Container Registry</span>
+              <button type="button" class="btn-secondary code-copy" data-copy="docker-cmd">
+                Copy
+              </button>
+            </div>
+            <pre id="docker-cmd">docker run -d --name sahfee -p 3000:3000 -v sahfee_data:/app/.sahfee-data ghcr.io/webthurwa/sahfee:latest</pre>
+          </div>
+
+          <div class="code-block">
+            <div class="code-head">
+              <span>Or run from source with zero configuration</span>
+              <button type="button" class="btn-secondary code-copy" data-copy="source-cmd">
+                Copy
+              </button>
+            </div>
+            <pre id="source-cmd">git clone https://github.com/webthurwa/sahfee.git
+cd sahfee &amp;&amp; npm install &amp;&amp; npm run dev</pre>
+          </div>
+
+          <div class="grid-2">
+            <div class="mini-card">
+              <h3>Embeddable Badge (MIT)</h3>
+              <p>
+                Load <a href="./embed.js"><code>embed.js</code></a> directly from GitHub Pages and
+                point <code>api-base</code> at your self-hosted server:
+                <code>&lt;sahfee-badge proof-id="..." api-base="..."&gt;&lt;/sahfee-badge&gt;</code>
+              </p>
+            </div>
+            <div class="mini-card">
+              <h3>OpenAPI 3.1 &amp; Offline SDK (MIT)</h3>
+              <p>
+                Read the machine-readable <a href="./openapi.yaml"><code>openapi.yaml</code></a> spec
+                or import <a href="./sdk.js"><code>@sahfee/sdk</code></a> to verify Ed25519 receipts
+                offline in ~2 ms.
+              </p>
+            </div>
+            <div class="mini-card">
+              <h3>Zero-PII by Design</h3>
+              <p>
+                Hash-only mode discards raw photos immediately after signing, while client-side
+                HKDF recovery keys and cascading server erasure keep owners in control.
+              </p>
+            </div>
+            <div class="mini-card">
+              <h3>Security &amp; Community</h3>
+              <p>
+                Report vulnerabilities privately via
+                <a href="https://github.com/webthurwa/sahfee/security/advisories">GitHub Security Advisories</a>
+                and open issues or pull requests on
+                <a href="https://github.com/webthurwa/sahfee">GitHub</a>.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        <span>
+          Server: <strong>AGPL-3.0-only</strong> · SDK, Widget &amp; Docs: <strong>MIT</strong>
+        </span>
+        <span>
+          Hosted 100% on
+          <a href="https://github.com/webthurwa/sahfee">GitHub</a>
+        </span>
+      </footer>
+    </div>
+
+    <script type="module">
+      import {
+        canonicalizeManifest,
+        extractProofFromJpeg,
+        verifyProofOffline,
+      } from "./sdk.js";
+
+      const dropzone = document.getElementById("dropzone");
+      const fileInput = document.getElementById("file-input");
+      const issuerInput = document.getElementById("issuer-url");
+      const jwkInput = document.getElementById("jwk-input");
+      const resultArea = document.getElementById("result-area");
+      const btnSample = document.getElementById("btn-sample");
+      const btnClear = document.getElementById("btn-clear");
+      const btnRecheck = document.getElementById("btn-recheck");
+
+      let lastSignedProof = null;
+      let lastFileName = "";
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderStatus({ tone = "", title, body, proof = null }) {
+        resultArea.className = `status-box ${tone}`.trim();
+        let detailsHtml = "";
+        if (proof && proof.manifest) {
+          const m = proof.manifest;
+          detailsHtml = `
+            <div class="meta-grid">
+              <div class="meta-item">
+                <div class="meta-label">Proof ID</div>
+                <div class="meta-value">${escapeHtml(m.proofId || "—")}</div>
+              </div>
+              <div class="meta-item">
+                <div class="meta-label">Item</div>
+                <div class="meta-value">${escapeHtml(m.itemTitle || "Untitled Item")}</div>
+              </div>
+              <div class="meta-item">
+                <div class="meta-label">Captured (UTC)</div>
+                <div class="meta-value">${escapeHtml(m.capturedAt || "—")}</div>
+              </div>
+              <div class="meta-item">
+                <div class="meta-label">Issuer</div>
+                <div class="meta-value">${escapeHtml(m.issuer || "—")}</div>
+              </div>
+            </div>
+            <details>
+              <summary>Technical Proof Manifest (Ed25519 &amp; Fingerprints)</summary>
+              <pre>${escapeHtml(JSON.stringify(proof, null, 2))}</pre>
+            </details>
+          `;
+        }
+        resultArea.innerHTML = `
+          <p class="status-title">${escapeHtml(title)}</p>
+          <p class="status-body">${body}</p>
+          ${detailsHtml}
+        `;
+      }
+
+      function parseUserKeys(raw) {
+        if (!raw.trim()) return [];
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed.keys)) return parsed.keys;
+        if (parsed && typeof parsed === "object" && parsed.kty === "OKP") return [parsed];
+        return [];
+      }
+
+      async function verifyWithAvailableKeys(signedProof) {
+        const m = signedProof.manifest || {};
+        const candidateKeys = [];
+        let keySource = "";
+
+        if (jwkInput.value.trim()) {
+          try {
+            const parsed = parseUserKeys(jwkInput.value);
+            if (parsed.length === 0) {
+              renderStatus({
+                tone: "warn",
+                title: "Embedded receipt found — public key JSON invalid",
+                body: "The pasted JSON did not contain an Ed25519 JWK (<code>kty: \"OKP\"</code>). Paste a single JWK or a <code>/.well-known/sahfee-keys.json</code> response.",
+                proof: signedProof,
+              });
+              return;
+            }
+            candidateKeys.push(...parsed);
+            keySource = "your pasted public key";
+          } catch {
+            renderStatus({
+              tone: "warn",
+              title: "Embedded receipt found — could not parse key JSON",
+              body: "Check that the public key box contains valid JSON, then tap Re-check Signature.",
+              proof: signedProof,
+            });
+            return;
+          }
+        } else {
+          const targetOrigin = (issuerInput.value.trim() || m.issuer || "").replace(/\/$/, "");
+          if (targetOrigin.startsWith("http://") || targetOrigin.startsWith("https://")) {
+            try {
+              const res = await fetch(`${targetOrigin}/.well-known/sahfee-keys.json`, {
+                mode: "cors",
+              });
+              if (res.ok) {
+                const jwks = await res.json();
+                if (Array.isArray(jwks.keys)) {
+                  candidateKeys.push(...jwks.keys);
+                  keySource = `${escapeHtml(targetOrigin)}/.well-known/sahfee-keys.json`;
+                }
+              }
+            } catch {
+              // Offline or CORS-blocked — handled gracefully below
+            }
+          }
+        }
+
+        if (candidateKeys.length === 0) {
+          renderStatus({
+            tone: "warn",
+            title: "Sahfee Receipt Found (Key Needed to Verify Signature)",
+            body: `Extracted a valid <code>SAHFEE:v1:</code> receipt from <strong>${escapeHtml(
+              lastFileName || "this photo"
+            )}</strong>, but could not fetch the issuer's public key automatically. Expand <strong>Optional: Issuer Server or Public Key</strong> above and paste the server's JWK to finish offline signature verification.`,
+            proof: signedProof,
+          });
+          return;
+        }
+
+        const matchedKey =
+          candidateKeys.find((k) => k.kid && k.kid === m.keyId) || candidateKeys[0];
+
+        let valid = false;
+        for (const key of [matchedKey, ...candidateKeys.filter((k) => k !== matchedKey)]) {
+          if (await verifyProofOffline(signedProof, key)) {
+            valid = true;
+            break;
+          }
+        }
+
+        if (valid) {
+          renderStatus({
+            tone: "ok",
+            title: "Verified Authentic Signature (Offline Ed25519)",
+            body: `The embedded <code>SAHFEE:v1:</code> receipt in <strong>${escapeHtml(
+              lastFileName || "this photo"
+            )}</strong> passed cryptographic Ed25519 verification against ${keySource}.`,
+            proof: signedProof,
+          });
+        } else {
+          renderStatus({
+            tone: "err",
+            title: "Signature Verification Failed",
+            body: `The embedded receipt did <strong>not</strong> match ${keySource}. The metadata may have been altered or signed by a different Sahfee instance.`,
+            proof: signedProof,
+          });
+        }
+      }
+
+      async function inspectFile(file) {
+        if (!file) return;
+        lastFileName = file.name || "pasted-photo.jpg";
+        renderStatus({
+          title: "Inspecting photo locally...",
+          body: `Scanning <strong>${escapeHtml(lastFileName)}</strong> for an embedded Sahfee receipt.`,
+        });
+
+        try {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const extracted = extractProofFromJpeg(bytes);
+          if (!extracted) {
+            lastSignedProof = null;
+            renderStatus({
+              tone: "warn",
+              title: "No Embedded Sahfee Receipt Found",
+              body: `<strong>${escapeHtml(
+                lastFileName
+              )}</strong> does not contain an invisible <code>SAHFEE:v1:</code> JPEG segment. Social platforms often strip JPEG metadata on re-upload—connect to your self-hosted Sahfee server's <code>/verify</code> page to check its 64-bit perceptual hash instead.`,
+            });
+            return;
+          }
+          lastSignedProof = extracted;
+          await verifyWithAvailableKeys(extracted);
+        } catch (err) {
+          lastSignedProof = null;
+          renderStatus({
+            tone: "err",
+            title: "Could Not Read File",
+            body: escapeHtml(err instanceof Error ? err.message : "Unknown file read error."),
+          });
+        }
+      }
+
+      fileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) inspectFile(file);
+      });
+
+      ["dragenter", "dragover"].forEach((evt) => {
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropzone.classList.add("is-dragover");
+        });
+      });
+
+      ["dragleave", "drop"].forEach((evt) => {
+        dropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          dropzone.classList.remove("is-dragover");
+        });
+      });
+
+      dropzone.addEventListener("drop", (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) inspectFile(file);
+      });
+
+      window.addEventListener("paste", (e) => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type.startsWith("image/")) {
+            const file = item.getAsFile();
+            if (file) {
+              inspectFile(file);
+              break;
+            }
+          }
+        }
+      });
+
+      btnRecheck.addEventListener("click", () => {
+        if (!lastSignedProof) {
+          renderStatus({
+            tone: "warn",
+            title: "No photo loaded yet",
+            body: "Drop a Sahfee JPEG or tap Generate &amp; Verify Sample Proof first.",
+          });
+          return;
+        }
+        verifyWithAvailableKeys(lastSignedProof);
+      });
+
+      btnClear.addEventListener("click", () => {
+        lastSignedProof = null;
+        lastFileName = "";
+        fileInput.value = "";
+        jwkInput.value = "";
+        issuerInput.value = "";
+        renderStatus({
+          title: "Ready to verify a photo",
+          body: "Select a Sahfee-exported JPEG above, or tap <strong>Generate &amp; Verify Sample Proof</strong> to watch browser-side Ed25519 signing and offline verification in action.",
+        });
+      });
+
+      btnSample.addEventListener("click", async () => {
+        try {
+          if (!globalThis.crypto || !globalThis.crypto.subtle) {
+            throw new Error("WebCrypto is unavailable in this browser context.");
+          }
+          renderStatus({
+            title: "Generating live Ed25519 sample proof...",
+            body: "Creating an ephemeral Ed25519 keypair, embedding a SAHFEE:v1 receipt inside a JPEG, and verifying it offline.",
+          });
+
+          const keyPair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, [
+            "sign",
+            "verify",
+          ]);
+          const publicJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
+          publicJwk.kid = "shf-demo-ephemeral-1";
+          publicJwk.alg = "EdDSA";
+          publicJwk.use = "sig";
+
+          const manifest = {
+            version: "1",
+            proofId: `shf_demo_${Math.random().toString(36).slice(2, 10)}`,
+            capturedAt: new Date().toISOString(),
+            sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            pHash: "a1b2c3d4e5f60718",
+            itemTitle: "Sample Verified Camera Lens",
+            livenessScore: 99,
+            issuer: window.location.origin,
+            keyId: publicJwk.kid,
+          };
+
+          const canonical = canonicalizeManifest(manifest);
+          const rawSig = new Uint8Array(
+            await crypto.subtle.sign({ name: "Ed25519" }, keyPair.privateKey, canonical)
+          );
+          const signature = btoa(String.fromCharCode(...rawSig))
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_")
+            .replace(/=+$/, "");
+
+          const signedProof = { manifest, algorithm: "Ed25519", signature };
+
+          // Embed inside a minimal valid JPEG COM segment
+          const minimalJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x02, 0xff, 0xd9]);
+          const commentBytes = new TextEncoder().encode("SAHFEE:v1:" + JSON.stringify(signedProof));
+          const segLen = commentBytes.length + 2;
+          const com = new Uint8Array(2 + segLen);
+          com[0] = 0xff;
+          com[1] = 0xfe;
+          com[2] = (segLen >> 8) & 0xff;
+          com[3] = segLen & 0xff;
+          com.set(commentBytes, 4);
+
+          const jpegWithProof = new Uint8Array(2 + com.length + (minimalJpeg.length - 2));
+          jpegWithProof[0] = 0xff;
+          jpegWithProof[1] = 0xd8;
+          jpegWithProof.set(com, 2);
+          jpegWithProof.set(minimalJpeg.subarray(2), 2 + com.length);
+
+          jwkInput.value = JSON.stringify(publicJwk, null, 2);
+          lastFileName = "sahfee-sample-proof.jpg";
+          const extracted = extractProofFromJpeg(jpegWithProof);
+          lastSignedProof = extracted;
+          await verifyWithAvailableKeys(extracted);
+        } catch (err) {
+          renderStatus({
+            tone: "err",
+            title: "Sample Generation Unavailable",
+            body: `${escapeHtml(
+              err instanceof Error ? err.message : "Could not generate Ed25519 sample."
+            )} (Ed25519 WebCrypto requires a modern Chrome, Firefox, or Safari browser over HTTPS.)`,
+          });
+        }
+      });
+
+      document.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const targetId = btn.getAttribute("data-copy");
+          const el = targetId && document.getElementById(targetId);
+          if (!el) return;
+          try {
+            await navigator.clipboard.writeText(el.textContent || "");
+            const original = btn.textContent;
+            btn.textContent = "Copied";
+            setTimeout(() => {
+              btn.textContent = original;
+            }, 1600);
+          } catch {
+            // Clipboard unavailable
+          }
+        });
+      });
+    </script>
+  </body>
+</html>

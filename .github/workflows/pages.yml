@@ -1,0 +1,58 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/pages/**"
+      - "docs/openapi.yaml"
+      - "packages/sdk/src/index.js"
+      - "public/embed.js"
+      - "public/icons/icon.svg"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Assemble static GitHub Pages bundle
+        run: |
+          mkdir -p _site
+          cp docs/pages/index.html _site/index.html
+          cp packages/sdk/src/index.js _site/sdk.js
+          cp public/embed.js _site/embed.js
+          cp docs/openapi.yaml _site/openapi.yaml
+          cp public/icons/icon.svg _site/icon.svg
+          touch _site/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

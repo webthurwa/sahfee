@@ -2,11 +2,11 @@
 
 **Stop peer-to-peer marketplace photo scams in 5 seconds.**
 
-Sahfee is an open-source live photo authenticity, automatic stolen-photo blocking, and ownership handover layer for peer-to-peer marketplaces (Facebook Marketplace, Craigslist, OfferUp, regional classifieds, and custom resale platforms).
+Sahfee is a 100% open-source, self-hostable live photo authenticity, automatic stolen-photo blocking, and ownership handover layer for peer-to-peer marketplaces (Facebook Marketplace, Craigslist, OfferUp, regional classifieds, and custom resale platforms).
 
-No crypto wallets. No NFTs. No ugly watermarks or fakeable photo stickers.
+No crypto wallets. No NFTs. No central SaaS lock-in. No ugly watermarks or fakeable photo stickers.
 
-> **Interactive Reference Storefront:** Try the live demo marketplace at **[demo.sahfee.tech](https://demo.sahfee.tech)** (powered by Sahfee REST API v1).
+> **GitHub Pages Offline Verifier & Spec:** Try the 100% browser-side Ed25519 JPEG verifier, OpenAPI 3.1 spec, and `embed.js` CDN at **[webthurwa.github.io/sahfee](https://webthurwa.github.io/sahfee/)**.
 
 ---
 
@@ -15,7 +15,7 @@ No crypto wallets. No NFTs. No ugly watermarks or fakeable photo stickers.
 Scammers steal real listing photos, repost them at a lower price, and disappear with buyer deposits—or Photoshop fake "Verified" badges onto stolen pictures. Sahfee stops image hijacking with lightweight, standard web primitives:
 
 1. **100% Clean Self-Verifying Photos (Ed25519 + Invisible JPEG Metadata)**
-   When a seller captures a live anchor photo in the **Sahfee web app** (`/capture`) or **Sahfee Android app** (completing Google Play's 14-day closed testing rollout), Sahfee signs a compact proof manifest with **Ed25519** and embeds it invisibly inside the JPEG `COM` segment (`SAHFEE:v1:`). Listing photos stay completely clean—**Sahfee never stamps badges or watermarks onto photos**, so scammers cannot Photoshop a fake sticker and buyers always verify live proof directly on the web.
+   When a seller captures a live anchor photo in a self-hosted **Sahfee web app** (`/capture`) or the **Sahfee Android / iOS apps**, Sahfee signs a compact proof manifest with **Ed25519** and embeds it invisibly inside the JPEG `COM` segment (`SAHFEE:v1:`). Listing photos stay completely clean—**Sahfee never stamps badges or watermarks onto photos**, so scammers cannot Photoshop a fake sticker and buyers always verify proofs directly.
 2. **Automatic Upload-Time Perceptual Hash Blocking (64-bit DCT pHash)**
    At capture time, Sahfee indexes a tiny **8-byte one-way visual fingerprint** (64-bit DCT pHash) in a 4×16-bit Pigeonhole index. Even when a marketplace strips EXIF metadata or a scammer screenshots and crops a photo, `POST /api/v1/verify` catches and blocks stolen, `in_transit`, or `reported_stolen` images in milliseconds before any buyer sees the fake listing.
 3. **In-Person & Third-Party Courier Handovers (`in_transit` Lock + 6-Digit Delivery PIN)**
@@ -24,17 +24,29 @@ Scammers steal real listing photos, repost them at a lower price, and disappear 
    - **Shipped Marketplace Auto-Release (`mode: "delivery"`, `requirePin: false`):** Locks the item `in_transit` at dispatch; once the carrier webhook confirms delivery and escrow clears, the marketplace backend calls `POST /api/v1/claims/[token]` automatically.
    - **Returned / Undelivered Rollback (`DELETE /api/v1/claims/[token]`):** Cancels an undelivered `in_transit` transfer (owner-authorized) and unlocks the proof cleanly back to `verified`.
 4. **Zero-Install Web Capture, QR Handoff & Sub-Second Verification**
-   - `sahfee.tech/capture` — Instant Web Live Anchor Capture (anchor up to 8 gallery photos with 1 live shot; `Permissions-Policy: camera=(self)`).
-   - `sahfee.tech/session/[id]` — Cross-Device QR Handoff landing page so any iPhone or Android browser can complete a desktop marketplace live anchor shot.
-   - `sahfee.tech/verify` — Paste (`⌘V`), drop, or link-check any marketplace screenshot directly with zero camera prompts.
-   - `sahfee.tech/p/[id]` — Clean proof verdict + inline screenshot verification + Open Graph link preview.
-   - `sahfee.tech/claim/[token]` — Redeem an in-person QR pickup or confirm a 6-digit courier delivery handover.
+   - `/capture` — Instant Web Live Anchor Capture (anchor up to 8 gallery photos with 1 live shot; `Permissions-Policy: camera=(self)`).
+   - `/session/[id]` — Cross-Device QR Handoff landing page so any iPhone or Android browser can complete a desktop marketplace live anchor shot.
+   - `/verify` — Paste (`⌘V`), drop, or link-check any marketplace screenshot directly with zero camera prompts.
+   - `/p/[id]` — Clean proof verdict + inline screenshot verification + Open Graph link preview.
+   - `/claim/[token]` — Redeem an in-person QR pickup or confirm a 6-digit courier delivery handover.
 
 ---
 
-## 30-Second Local Quickstart (Zero Config)
+## 30-Second Quickstart (Zero Config)
 
-Works out of the box with **no external database, cloud account, or API keys**:
+### Option 1: Pre-built Docker Image (GitHub Container Registry)
+
+```bash
+docker run -d --name sahfee \
+  -p 3000:3000 \
+  -e NEXT_PUBLIC_SAHFEE_ORIGIN=http://localhost:3000 \
+  -v sahfee_data:/app/.sahfee-data \
+  ghcr.io/webthurwa/sahfee:latest
+```
+
+### Option 2: Run From Source
+
+Works out of the box with **no external database, cloud account, domain, or API keys**:
 
 ```bash
 git clone https://github.com/webthurwa/sahfee.git sahfee
@@ -43,7 +55,7 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). On first boot, Sahfee automatically generates a local Ed25519 keypair and persists proofs & binary images in `.sahfee-data/`.
+Open [http://localhost:3000](http://localhost:3000). On first boot, Sahfee automatically generates a local Ed25519 keypair and persists proof metadata & pHash indexes in `.sahfee-data/`.
 
 ---
 
@@ -51,10 +63,12 @@ Open [http://localhost:3000](http://localhost:3000). On first boot, Sahfee autom
 
 ### 1. Automatic Upload-Time Scam Gate (REST API v1)
 
-Screen every uploaded listing photo before publishing to automatically block stolen screenshots, `in_transit` items, or `reported_stolen` gear:
+Screen every uploaded listing photo against your self-hosted Sahfee server before publishing to automatically block stolen screenshots, `in_transit` items, or `reported_stolen` gear:
 
 ```js
-const res = await fetch("https://sahfee.tech/api/v1/verify", {
+const SAHFEE_URL = "https://your-sahfee-server.example.com";
+
+const res = await fetch(`${SAHFEE_URL}/api/v1/verify`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
@@ -80,7 +94,7 @@ Verify any Sahfee proof offline using standard WebCrypto `Ed25519` and cached pu
 ```js
 import { SahfeeClient, verifyProofOffline, extractProofFromJpeg } from "@sahfee/sdk";
 
-const client = new SahfeeClient({ baseUrl: "https://sahfee.tech" });
+const client = new SahfeeClient({ baseUrl: "https://your-sahfee-server.example.com" });
 const { keys } = await client.fetchPublicKeys();
 const proof = await client.getProof("shf_abc12345");
 
@@ -90,25 +104,30 @@ console.log("Ed25519 signature valid:", isValid);
 
 ### 3. Optional Tap-to-Verify Control (`@sahfee/widget` — MIT)
 
-Render a clickable tap-to-verify control **outside the photo frame** (never stamp visual badges onto listing images):
+Render a clickable tap-to-verify control **outside the photo frame** (never stamp visual badges onto listing images). Serve `embed.js` directly from your self-hosted server, or load the script from GitHub Pages with `api-base`:
 
 ```html
-<script src="https://sahfee.tech/embed.js" defer></script>
+<!-- Self-hosted (auto-detects api-base from the script origin) -->
+<script src="https://your-sahfee-server.example.com/embed.js" defer></script>
 <sahfee-badge proof-id="shf_abc12345"></sahfee-badge>
-```
 
-Point `api-base="https://your-sahfee.example.com"` at your own self-hosted server, or set `theme="light"`.
+<!-- Or load from GitHub Pages and point api-base at your instance -->
+<script src="https://webthurwa.github.io/sahfee/embed.js" defer></script>
+<sahfee-badge proof-id="shf_abc12345" api-base="https://your-sahfee-server.example.com" theme="light"></sahfee-badge>
+```
 
 ### 4. REST API v1
 
-See the complete OpenAPI 3.1 spec in [`docs/openapi.yaml`](./docs/openapi.yaml) or hit `GET /api/v1` for machine-readable discovery:
+See the complete OpenAPI 3.1 spec in [`docs/openapi.yaml`](./docs/openapi.yaml) (also hosted at [webthurwa.github.io/sahfee/openapi.yaml](https://webthurwa.github.io/sahfee/openapi.yaml)) or hit `GET /api/v1` for machine-readable discovery:
 
 | Endpoint | Purpose |
 | :--- | :--- |
 | `POST /api/v1/proofs` | Create & Ed25519-sign a verified live photo proof |
-| `GET /api/v1/proofs/[id]` | Fetch public proof metadata & status (`verified` / `in_transit` / `transferred` / `reported_stolen`) |
-| `GET /api/v1/proofs/[id]/image` | Serve clean self-verifying JPEG image with invisible `SAHFEE:v1:` receipt |
+| `POST /api/v1/proofs/batch` | Anchor up to 8 gallery photos with 1 live capture shot |
+| `GET /api/v1/proofs/[id]` | Fetch public proof metadata & status (`verified` / `in_transit` / `transferred` / `disputed` / `revoked_by_challenge` / `reported_stolen`) |
+| `GET /api/v1/proofs/[id]/image` | Serve clean self-verifying JPEG image (when hosted) |
 | `PATCH /api/v1/proofs/[id]` | Report an item stolen (`ownerSecret` required) |
+| `POST /api/v1/proofs/erase` | Cascading server erasure of owned proofs, pHash chunks, claims & vault |
 | `POST /api/v1/proofs/[id]/transfer` | Start an in-person QR handover or `in_transit` courier delivery (optional 6-digit CSPRNG buyer PIN) |
 | `GET /api/v1/claims/[token]` | Inspect a pending transfer offer (never exposes `deliveryPinHash`) |
 | `POST /api/v1/claims/[token]` | Redeem handover via in-person QR, 6-digit buyer delivery PIN (5-attempt lockout), or carrier delivery webhook |
@@ -118,7 +137,7 @@ See the complete OpenAPI 3.1 spec in [`docs/openapi.yaml`](./docs/openapi.yaml) 
 
 ---
 
-## Self-Hosting With Docker
+## Self-Hosting With Docker Compose
 
 ```bash
 cp .env.example .env
@@ -127,12 +146,13 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Proof metadata, pHash indexes, and binary images persist in the mounted `sahfee_data` volume (`/app/.sahfee-data`).
+Proof metadata and pHash indexes persist in the mounted `sahfee_data` volume (`/app/.sahfee-data`).
 
 ### Pluggable Storage Adapters
 
 Sahfee separates storage behind `ProofStorageAdapter` ([`src/lib/storage/types.ts`](./src/lib/storage/types.ts)):
-- **`local`** *(default)* — Zero-config atomic JSON + disk images + in-memory 4×16-bit Pigeonhole pHash index.
+- **`local`** *(default)* — Zero-config atomic JSON + disk storage + in-memory 4×16-bit Pigeonhole pHash index.
+- **`firebase`** *(optional)* — Cloud Firestore + Cloud Storage adapter (`SAHFEE_STORAGE_DRIVER=firebase`) with cascading cleanup function (`functions/src/index.ts`).
 - Community adapters welcome for **PostgreSQL / pgvector**, **SQLite**, **S3 / Cloudflare R2**, and **Redis**.
 
 ---
@@ -148,12 +168,19 @@ npm run build      # Production Next.js build
 
 ---
 
+## Security & Community
+
+- **Vulnerability Reports:** Use [GitHub Private Security Advisories](https://github.com/webthurwa/sahfee/security/advisories) (see [`SECURITY.md`](./SECURITY.md)).
+- **Bugs, Ideas & Contributions:** Open an issue or pull request on [GitHub](https://github.com/webthurwa/sahfee) (see [`CONTRIBUTING.md`](./CONTRIBUTING.md)).
+
+---
+
 ## Licensing
 
 Sahfee uses a dual-layer open-source license designed for effortless marketplace adoption and sustainable open-source development:
 
 - **Embeddable SDK, Widget & Spec (`packages/sdk/`, `packages/widget/`, `public/embed.js`, `docs/`)**: **MIT License** — use freely inside any open-source or proprietary marketplace.
 - **Sahfee Server Application**: **GNU AGPLv3 (`AGPL-3.0-only`)** — free to inspect, modify, and self-host; modifications served over a network must remain open source.
-- **Enterprise / On-Premise**: Contact the maintainers for commercial licensing, private VPC deployments, and SLA support.
+- **Enterprise / On-Premise**: Reach the maintainers via [GitHub](https://github.com/webthurwa/sahfee) for commercial licensing inquiries.
 
 See [`LICENSE`](./LICENSE) for details.

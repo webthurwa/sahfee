@@ -10,8 +10,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # SAHFEE DEVELOPER GUIDE & AGENT DIRECTIVES
 
-> **Brand Name:** **Sahfee** (The brand name is strictly "Sahfee", NEVER "sahfee.tech", which is only the web URL)  
-> **Production Domain / URL:** `https://sahfee.tech`  
+> **Brand Name:** **Sahfee** (The brand name is strictly "Sahfee"; never hardcode legacy or expiring domains such as `sahfee.tech`)  
+> **Distribution & Docs URL:** `https://github.com/webthurwa/sahfee` · GitHub Pages offline verifier & spec at `https://webthurwa.github.io/sahfee/` · Container image at `ghcr.io/webthurwa/sahfee:latest`  
 > **Brand & Purpose:** Sahfee (clean, pure, authentic) guarantees physical possession, authentic ownership, and fraud-free transfer of items sold on peer-to-peer marketplaces (Facebook Marketplace, Craigslist, OfferUp).
 
 ---
@@ -23,13 +23,13 @@ Every AI agent, engineer, or contributor modifying this repository must abide by
 1. **Next.js Header Preservation:** Never delete or alter the `<!-- BEGIN:nextjs-agent-rules -->` block at the top of this file.
 2. **Living Wiki Synchronization Across All 5 Repos (MANDATORY):** Always read [docs/WIKI.md](./docs/WIKI.md) before making architectural, cryptographic, API, copy, or UX flow changes. Whenever you modify how Sahfee works, add/change an endpoint, security guarantee, or proof state, or make a product trade-off decision in **any** of the 5 Sahfee folders (`sahfee`, `sahfee-android`, `sahfee-ios`, `sahfee-web`, `sahfee-marketplace-demo`), **update [docs/WIKI.md](./docs/WIKI.md) in the same task** explaining both **why** the design was chosen and **how** it works.
 3. **5-Repository Parity (`sahfee`, `sahfee-android`, `sahfee-ios`, `sahfee-web`, `sahfee-marketplace-demo`):** Whenever REST API v1 contracts, proof statuses, security controls, privacy modes, HKDF vault schemas, or capture/verification flows change, keep all sibling repositories—including `../sahfee-android`, `../sahfee-ios`, `../sahfee-web` (all marketing pages, `/security`, `/developers`, FAQs, and blog articles), and `../sahfee-marketplace-demo`—factually synchronized.
-4. **Brand Name Consistency:** The application is called **Sahfee**. Do not refer to the app as "sahfee.tech"; `sahfee.tech` is strictly the web domain URL.
+4. **Brand Name & Zero-Domain Independence:** The application is called **Sahfee**. Never hardcode `sahfee.tech`, `app.sahfee.tech`, `demo.sahfee.tech`, or `@sahfee.tech` emails anywhere in source code, defaults, SDKs, or widgets—Sahfee is 100% GitHub-hosted and self-hostable on any origin (`NEXT_PUBLIC_SAHFEE_ORIGIN` / `localhost:3000`).
 3. **Accessibility & Mobile Ergonomics:**
    - Touch targets must be at least $44 \times 44$px (`min-h-[44px] min-w-[44px]`).
    - Contrast ratio must meet WCAG AA ($\ge 4.5:1$ for normal text, $\ge 3:1$ for large text).
    - All interactive icons must have `aria-label` or `title` attributes and visible focus rings.
    - Scoped Live Capture & Frictionless Buyer Verification: Web routes support **Instant Web Live Anchor Capture** (`/`, `/capture`, `/session/[id]`, `/agent/[token]`, `LiveChallengeModal`) with `Permissions-Policy: camera=(self), microphone=(), geolocation=()` and explicit user-tap camera activation (never requested on `/verify` or `/p/[id]`), working immediately in any browser while the hardware-isolated **Sahfee Android app** (`../sahfee-android`) completes Google Play's 14-day closed testing rollout alongside **Sahfee iOS** (`../sahfee-ios`).
-4. **Public Verification URL Schema:** Keep clean, predictable public URLs (`sahfee.tech/capture` for live anchor capture, `sahfee.tech/session/[id]` for cross-device QR handoffs, `sahfee.tech/p/[id]` for proofs, `sahfee.tech/claim/[token]` for transfers, `sahfee.tech/verify` for image checks).
+4. **Public Verification URL Schema:** Keep clean, predictable public URLs on any self-hosted origin (`/capture` for live anchor capture, `/session/[id]` for cross-device QR handoffs, `/p/[id]` for proofs, `/claim/[token]` for transfers, `/verify` for image checks).
 5. **Zero Web3 Jargon on Client Surfaces:** Never expose terms like "wallet address", "mint gas", "smart contract", "NFT", "ERC-721", or "seed phrase" in user interfaces. Use human concepts: "Verified Live Photo", "Proof of Custody", "Transfer to Buyer".
 6. **Mobile-First Priority:** Test and verify all layout changes at mobile viewport widths (375px–430px) first before desktop. Marketplace buyers and sellers operate predominantly on mobile browsers.
 7. **UI State Completeness:** Every view or interactive component that fetches data, accesses device sensors (camera/microphone/location), or submits actions must explicitly handle all relevant UI states (Empty, Loading, Error, Permission Denied, Success).
@@ -55,7 +55,7 @@ On peer-to-peer marketplaces:
 #### B. Next.js App Router (SSR) & Zero-Config Self-Hosting
 * **Decision:** Deploy via Next.js App Router (standalone Docker or any Node.js cloud host such as Cloud Run, Fly.io, Railway, or Vercel).
 * **Why:**
-  1. **Dynamic Open Graph (OG) Previews:** Facebook and WhatsApp link scrapers do not execute client-side JavaScript. SSR is mandatory so that sharing `sahfee.tech/p/[id]` dynamically generates an authentic preview card showing the real hosted item photo (`/api/v1/proofs/[id]/image`).
+  1. **Dynamic Open Graph (OG) Previews:** Facebook and WhatsApp link scrapers do not execute client-side JavaScript. SSR is mandatory so that sharing `/p/[id]` from any self-hosted Sahfee origin dynamically generates an authentic preview card showing the proof metadata (and hosted item photo when present).
   2. **Built-in REST API v1:** Handles Ed25519 proof signing, pHash lookups, image serving, and single-use ownership transfers with a pluggable `ProofStorageAdapter` (`local` disk + in-memory pHash index by default; extensible for PostgreSQL, SQLite, or S3/R2).
   3. **Zero-Config Open-Source Dev:** Anyone can run `npm install && npm run dev` or `docker compose up` with zero external accounts or API keys.
 
@@ -65,7 +65,7 @@ On peer-to-peer marketplaces:
 
 #### D. Perceptual Hashing (pHash) Reverse-Image Armor
 * **Decision:** Generate 64-bit DCT perceptual hashes (`pHash`) of live-captured photos at creation time.
-* **Why:** Platforms like Facebook Marketplace strip EXIF/COM metadata and scammers take screenshots. With perceptual hashing, buyers can paste (`⌘V`) or drop any listing screenshot into `sahfee.tech/verify` to match stripped/compressed images back to the original signed proof and detect stolen photos.
+* **Why:** Platforms like Facebook Marketplace strip EXIF/COM metadata and scammers take screenshots. With perceptual hashing, buyers can paste (`⌘V`) or drop any listing screenshot into `/verify` on their marketplace's Sahfee server to match stripped/compressed images back to the original signed proof and detect stolen photos.
 
 #### E. Unified Single-Use Ownership Transfer, Authorized Agents & Open Marketplace Packaging
 * **Transfer & Automatic Agent Kill-Switch:** Sellers generate a single-use expiring transfer token rendered as both a real scannable QR code (for in-person pickup) and a shareable one-time link (`/claim/[token]`). Completing a transfer automatically closes all linked **Authorized Agent** links and agent-uploaded child proofs so sold items cannot remain marketed by brokers.

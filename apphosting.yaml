@@ -1,4 +1,4 @@
-# Firebase App Hosting configuration for Sahfee (https://app.sahfee.tech)
+# Optional Firebase App Hosting template for self-hosted deployments
 # Docs: https://firebase.google.com/docs/app-hosting/configure
 
 runConfig:
@@ -10,7 +10,8 @@ runConfig:
 
 env:
   - variable: NEXT_PUBLIC_SAHFEE_ORIGIN
-    value: https://app.sahfee.tech
+    # Set this to your deployed Firebase App Hosting (*.hosted.app) or custom origin
+    value: https://your-sahfee-instance.hosted.app
     availability:
       - BUILD
       - RUNTIME

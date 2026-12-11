@@ -114,7 +114,14 @@ export async function verifyProofOffline(signedProof, publicKeyJwk) {
  */
 export class SahfeeClient {
   constructor(options = {}) {
-    this.baseUrl = (options.baseUrl || "https://sahfee.tech").replace(/\/$/, "");
+    const fallbackOrigin =
+      typeof globalThis !== "undefined" &&
+      globalThis.location &&
+      typeof globalThis.location.origin === "string" &&
+      globalThis.location.origin.startsWith("http")
+        ? globalThis.location.origin
+        : "http://localhost:3000";
+    this.baseUrl = (options.baseUrl || fallbackOrigin).replace(/\/$/, "");
     this.fetchImpl = options.fetch || globalThis.fetch.bind(globalThis);
   }
 
