@@ -2,7 +2,7 @@
 
 import React, { Suspense } from "react";
 import Link from "next/link";
-import { SahfeeIcon, ShieldCheck } from "@/components/icons/Icons";
+import { CameraIcon, SahfeeIcon } from "@/components/icons/Icons";
 import { PhotoVerifier } from "@/components/verify/PhotoVerifier";
 
 export default function VerifyPage() {
@@ -14,10 +14,13 @@ export default function VerifyPage() {
             <SahfeeIcon className="w-8 h-8 group-hover:scale-105 transition" />
             <span className="text-lg font-black tracking-tight text-white">Sahfee</span>
           </Link>
-          <span className="min-h-[36px] inline-flex items-center gap-1.5 px-3 rounded-full text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Photo Verification</span>
-          </span>
+          <Link
+            href="/capture"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 rounded-2xl text-xs font-bold text-zinc-950 bg-emerald-500 hover:bg-emerald-400 transition"
+          >
+            <CameraIcon className="w-4 h-4" />
+            <span>Capture Live Anchor</span>
+          </Link>
         </div>
       </header>
 

@@ -1972,7 +1972,7 @@ export async function createCaptureSession(
   await storage.saveCaptureSession(session);
   const origin = getIssuerOrigin();
   const deepLinkUrl = `sahfee://session?id=${encodeURIComponent(sessionId)}&api=${encodeURIComponent(origin)}`;
-  const handoffUrl = `${origin}/verify?session=${encodeURIComponent(sessionId)}`;
+  const handoffUrl = `${origin}/session/${encodeURIComponent(sessionId)}`;
 
   return { session, deepLinkUrl, handoffUrl };
 }

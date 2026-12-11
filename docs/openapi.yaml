@@ -458,7 +458,7 @@ paths:
                   type: array
       responses:
         "201":
-          description: Pending CaptureSession + sahfee://session deepLinkUrl for QR rendering
+          description: Pending CaptureSession + universal mobile-web handoffUrl (/session/[id]) and native sahfee://session deepLinkUrl for QR rendering
   /api/v1/sessions/{id}:
     get:
       summary: Inspect or poll a Cross-Device Desktop-to-Mobile QR Handoff session
@@ -473,7 +473,7 @@ paths:
           description: CaptureSession state (pending | completed | expired)
   /api/v1/sessions/{id}/complete:
     post:
-      summary: Complete a pending desktop QR handoff session from the Sahfee Android app with 1 Live Anchor shot
+      summary: Complete a pending desktop QR handoff session from any mobile browser (/session/[id]), web camera, or Sahfee Android app with 1 Live Anchor shot
       parameters:
         - name: id
           in: path

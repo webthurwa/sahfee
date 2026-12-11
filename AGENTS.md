@@ -28,8 +28,8 @@ Every AI agent, engineer, or contributor modifying this repository must abide by
    - Touch targets must be at least $44 \times 44$px (`min-h-[44px] min-w-[44px]`).
    - Contrast ratio must meet WCAG AA ($\ge 4.5:1$ for normal text, $\ge 3:1$ for large text).
    - All interactive icons must have `aria-label` or `title` attributes and visible focus rings.
-   - Verification-first web UX: All live photo capturing is performed exclusively in the **Sahfee Android app** (`../sahfee-android`); the web app (`sahfee`) is strictly for verification, proof inspection, and ownership handover (`Permissions-Policy: camera=()` — never invoke `getUserMedia` or browser camera capture on the web).
-4. **Public Verification URL Schema:** Keep clean, predictable public URLs (`sahfee.tech/p/[id]` for proofs, `sahfee.tech/claim/[token]` for transfers, `sahfee.tech/verify` for image checks).
+   - Scoped Live Capture & Frictionless Buyer Verification: Web routes support **Instant Web Live Anchor Capture** (`/`, `/capture`, `/session/[id]`, `/agent/[token]`, `LiveChallengeModal`) with `Permissions-Policy: camera=(self), microphone=(), geolocation=()` and explicit user-tap camera activation (never requested on `/verify` or `/p/[id]`), working immediately in any browser while the hardware-isolated **Sahfee Android app** (`../sahfee-android`) completes Google Play's 14-day closed testing rollout alongside **Sahfee iOS** (`../sahfee-ios`).
+4. **Public Verification URL Schema:** Keep clean, predictable public URLs (`sahfee.tech/capture` for live anchor capture, `sahfee.tech/session/[id]` for cross-device QR handoffs, `sahfee.tech/p/[id]` for proofs, `sahfee.tech/claim/[token]` for transfers, `sahfee.tech/verify` for image checks).
 5. **Zero Web3 Jargon on Client Surfaces:** Never expose terms like "wallet address", "mint gas", "smart contract", "NFT", "ERC-721", or "seed phrase" in user interfaces. Use human concepts: "Verified Live Photo", "Proof of Custody", "Transfer to Buyer".
 6. **Mobile-First Priority:** Test and verify all layout changes at mobile viewport widths (375px–430px) first before desktop. Marketplace buyers and sellers operate predominantly on mobile browsers.
 7. **UI State Completeness:** Every view or interactive component that fetches data, accesses device sensors (camera/microphone/location), or submits actions must explicitly handle all relevant UI states (Empty, Loading, Error, Permission Denied, Success).
@@ -48,9 +48,9 @@ On peer-to-peer marketplaces:
 
 ### 2.2 Core Technical Choices & Rationale
 
-#### A. Verification-Only Mobile Web (PWA) + Native Android Capture App
-* **Decision:** Keep the Mobile Web App (`sahfee.tech` / `app.sahfee.tech`) strictly **verification-only** (`/`, `/verify`, `/p/[id]`, `/claim/[token]`), while **all live photo capture** happens natively in the **Sahfee Android app** (`../sahfee-android`).
-* **Why:** The buyer funnel cannot tolerate an app store install barrier—when a buyer taps a Sahfee verification link or pastes a listing screenshot in Mobile Safari or Chrome, verification renders in under one second with zero camera prompts. Meanwhile, moving all live capture to the native Android app eliminates browser virtual-camera spoofing and delivers a clean native camera + gallery workflow.
+#### A. Tiered Capture: Instant Web Live Anchor + Hardware-Hardened Native Android & iOS Apps
+* **Decision:** Support **Instant Web Live Anchor Capture** (`/`, `/capture`, `/session/[id]`) with `Permissions-Policy: camera=(self)` and explicit tap-to-open camera activation alongside the **native Sahfee Android app** (`../sahfee-android`, completing Google Play's 14-day closed testing rollout) and **Sahfee iOS app** (`../sahfee-ios`).
+* **Why:** Buyers and competition/marketplace evaluators cannot tolerate an app store install barrier—especially while Google Play enforces a mandatory 14-day closed testing window. Instant Web Live Anchor lets anyone capture, hand off via QR from any phone browser (`/session/[id]`), and verify end-to-end in seconds, while native mobile apps add OS Share Sheet integration and hardware camera pipeline isolation against desktop virtual cameras.
 
 #### B. Next.js App Router (SSR) & Zero-Config Self-Hosting
 * **Decision:** Deploy via Next.js App Router (standalone Docker or any Node.js cloud host such as Cloud Run, Fly.io, Railway, or Vercel).
