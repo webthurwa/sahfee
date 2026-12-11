@@ -156,11 +156,11 @@ All persistence routes through `ProofStorageAdapter` ([src/lib/storage/types.ts]
 * **iOS Share Extension (`SahfeeShareExtension`):** Runs offline Ed25519 + live registry checks inline inside the Share Sheet and hands off up to 8 photos to the main app for the 1 Live Anchor Shot.
 * **Keychain Vault, Courier Handover, Live Challenge, Authorized Agents & Cascading Erasure:** Full parity with Web and Sahfee-Android (`POST /api/v1/proofs/erase` cleanly separated from local device clearing).
 
-### 3.6 Static Portal & Companion Repos (`../sahfee-web`, `../sahfee-marketplace-demo`)
-To complete the zero-domain GitHub-native migration across the remaining companion repositories:
-* **`../sahfee-web`:** Convert to a static GitHub Pages export (`output: "export"`), remove the retired `sahfee.tech` apex proxy and `@sahfee.tech` emails, and link to `https://github.com/webthurwa/sahfee` and `https://webthurwa.github.io/sahfee/`.
-* **`../sahfee-marketplace-demo` (Kova):** Replace `https://app.sahfee.tech` defaults with configurable `NEXT_PUBLIC_SAHFEE_API_URL` (defaulting to `http://localhost:3000`) or port `fallbackEngine.ts` to client-side WebCrypto + IndexedDB for a 100% static GitHub Pages demo.
-* **`../sahfee-android` & `../sahfee-ios`:** Replace any hardcoded `https://app.sahfee.tech` / `https://sahfee.tech` defaults with a user-configurable Server URL setting and publish Android `.apk` builds via GitHub Releases (and optionally F-Droid).
+### 3.6 Static GitHub Pages Portals & Companion Repos (`../sahfee-web`, `../sahfee-marketplace-demo`, `../sahfee-android`)
+* **`../sahfee-web` (MIT, GitHub Pages → `https://webthurwa.github.io/sahfee-web/`):** Exported statically (`output: "export"`, `trailingSlash: true`, `NEXT_PUBLIC_BASE_PATH` support) via `.github/workflows/pages.yml` with zero Firebase/API runtime and zero `sahfee.tech` or `@sahfee.tech` references. `EnterpriseLeadForm` opens pre-filled GitHub issues, and all static routes (`/blog`, `/blog/[slug]`, OG images, `/rss.xml`, `/feed.json`, `/llms.txt`, `/llms-full.txt`, `/sitemap.xml`, `/robots.txt`) pre-render cleanly into `out/`.
+* **`../sahfee-marketplace-demo` (Kova — MIT, GitHub Pages → `https://webthurwa.github.io/sahfee-marketplace-demo/`):** Exported statically (`output: "export"`) via `.github/workflows/pages.yml` and powered 100% client-side by `src/lib/sahfee/browserClient.ts` (WebCrypto Ed25519 signing, invisible `SAHFEE:v1:` JPEG `COM` embedding, 64-bit DCT pHash scammer-screenshot interception, QR/6-digit courier PIN handovers, stolen flagging, and live API wire trace inspector—zero backend required).
+* **`../sahfee-android` (MIT, GitHub Releases APKs):** Removed all hardcoded `sahfee.tech` / `app.sahfee.tech` defaults (`DEFAULT_SAHFEE_API_URL` defaults to empty unless overridden at build time). Added a first-launch **Connect Your Self-Hosted Sahfee Server** banner, inline URL validation, and a live **Test Server Connection** (`/.well-known/sahfee-keys.json`) check in Settings, plus `.github/workflows/release-apk.yml` to build and publish signed/unsigned APKs and `SHA256SUMS.txt` automatically to GitHub Releases on `v*.*.*` tags.
+* **`../sahfee-ios`:** Remaining companion repo to remove any hardcoded `sahfee.tech` defaults and expose a user-configurable Server URL setting when opened.
 
 ---
 
